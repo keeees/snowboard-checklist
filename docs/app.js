@@ -1339,8 +1339,14 @@ render()
 
 const entryUrl = new URL(location.href)
 const requestedSport = entryUrl.searchParams.get('sport')
-if (['ski', 'snowboard'].includes(requestedSport)) {
+const requestedPreset = entryUrl.searchParams.get('preset')
+if (presetsById.has(requestedPreset) && state.trips.some(trip => trip.id === requestedPreset)) {
+  selectTrip(requestedPreset)
+} else if (['ski', 'snowboard'].includes(requestedSport)) {
   selectSport(requestedSport)
+}
+if (requestedPreset || requestedSport) {
+  entryUrl.searchParams.delete('preset')
   entryUrl.searchParams.delete('sport')
   history.replaceState(null, '', entryUrl)
 }

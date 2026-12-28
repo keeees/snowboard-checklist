@@ -1,10 +1,11 @@
 # 滑雪出发清单 · Snowpack
 
-[打开双板清单](https://keeees.github.io/snowboard-checklist/?sport=ski) · [打开单板清单](https://keeees.github.io/snowboard-checklist/?sport=snowboard)
+[新疆滑雪模板](https://keeees.github.io/snowboard-checklist/?preset=ski-xinjiang) · [打开双板清单](https://keeees.github.io/snowboard-checklist/?sport=ski) · [打开单板清单](https://keeees.github.io/snowboard-checklist/?sport=snowboard)
 
 页首切换「双板 / 单板」，点「新建行程」选择场景。首次使用可跳过三步引导，随时点问号重看。
 
-- 双板沿用最初四份清单。道外深粉野雪 24 件、道内雪场一日滑行 16 件、远途多日滑雪 23 件、室内雪场 / 轻装练习 9 件。原清单的「雪仗」也能用「雪杖」搜到。远途多日滑雪默认开启道外装备，可关掉 6 件相关装备。
+- 「新疆滑雪」双板模板分 7 类，共 47 件，其中 18 件必带。打开模板，点「新建行程」即可从零开始打包。
+- 双板还保留最初四份清单。道外深粉野雪 24 件、道内雪场一日滑行 16 件、远途多日滑雪 23 件、室内雪场 / 轻装练习 9 件。原清单的「雪仗」也能用「雪杖」搜到。远途多日滑雪默认开启道外装备，可关掉 6 件相关装备。
 - 单板有多日道内、野雪、出国、雪场当天随身和室内练习五份模板。固定器设置会随模板复制到新行程。
 - 新行程从零开始勾选。点一个色块可逐件打包，点底部下一组继续。下滑到「装备明细」可搜索、编辑、添加或删除装备。
 - 选「必带缺 N」只看还没勾选的必带装备。分组右侧显示该组的整体进度，搜索或筛选不会改变分母。

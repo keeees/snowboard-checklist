@@ -26,9 +26,9 @@ test.each([
 })
 
 describe('presetTrips', () => {
-  test('五个单板和四个双板场景的 ID 顺序与结构正确', () => {
+  test('五个单板和五个双板场景的 ID 顺序与结构正确', () => {
     expect(presetTrips.map(trip => trip.id)).toEqual(EXPECTED_IDS)
-    expect(skiPresets.map(trip => trip.id)).toEqual(['ski-powder', 'ski-resort', 'ski-multi', 'ski-indoor'])
+    expect(skiPresets.map(trip => trip.id)).toEqual(['ski-powder', 'ski-resort', 'ski-multi', 'ski-indoor', 'ski-xinjiang'])
     for (const trip of [...presetTrips, ...skiPresets]) {
       expect(trip.kind).toBe('preset')
       expect(trip.preset).toBe(true)
@@ -111,4 +111,14 @@ describe('presetTrips', () => {
     const allItems = presetTrips.flatMap(trip => trip.items)
     expect(new Set(allItems).size).toBe(allItems.length)
   })
+})
+
+test('新疆滑雪保留七组装备和必带标记，默认不带个人进度', () => {
+  const { items } = skiPresets.find(trip => trip.id === 'ski-xinjiang')
+  const groups = [...new Set(items.map(item => item.category))]
+  expect(groups).toEqual(['雪崩安全', '滑雪装备', '服装', '安全与应急', '补给', '安全与通信', '个人用品'])
+  expect(groups.map(group => items.filter(item => item.category === group).length)).toEqual([4, 13, 15, 5, 2, 2, 6])
+  expect(items.filter(item => item.essential)).toHaveLength(18)
+  expect(items.every(item => !item.checked && item.bag !== '未分包')).toBe(true)
+  expect(items.map(item => item.note).join(' ')).not.toMatch(/寄出|寄走|快递|之前放在|已带/)
 })

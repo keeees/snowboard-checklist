@@ -232,7 +232,7 @@ test('deleting the only imported custom list restores the presets', async () => 
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   click('#deleteTripBtn')
   expect(find('#tripTitle').textContent).toBe('多日道内滑雪')
-  expect(titles()).toHaveLength(9)
+  expect(titles()).toHaveLength(10)
 })
 
 test('successful import resets the search and filter view', async () => {
@@ -252,10 +252,10 @@ test('successful import resets the search and filter view', async () => {
   expect(find('#searchInput').value).toBe('')
 })
 
-test('the snowboard edition opens on a resort list with five snowboard scenes and access to four ski scenes', () => {
+test('the snowboard edition opens on a resort list with five snowboard scenes and access to five ski scenes', () => {
   expect(find('#tripTitle').textContent).toBe('多日道内滑雪')
   const snowboard = ['多日道内滑雪', '野雪滑行', '出国滑雪', '雪场当天随身', '室内练习']
-  expect(titles()).toEqual([...snowboard, '道外深粉野雪', '道内雪场一日滑行', '远途多日滑雪', '室内雪场 / 轻装练习'])
+  expect(titles()).toEqual([...snowboard, '道外深粉野雪', '道内雪场一日滑行', '远途多日滑雪', '室内雪场 / 轻装练习', '新疆滑雪'])
   for (const scene of snowboard) {
     click('button[aria-label="' + scene + '"]')
     const items = find('#checklist').textContent
@@ -316,7 +316,7 @@ test('a cancelled backup import does not replace local trips, and an old ski bac
   await vi.waitFor(() => expect(find('#tripTitle').textContent).toBe('我的旧版清单'))
   expect(find('#packedCount').textContent).toBe('1')
   await openPage()
-  expect(titles()).toHaveLength(10)
+  expect(titles()).toHaveLength(11)
   click('button[aria-label="多日道内滑雪"]')
   expect(find('#checklist').textContent).toContain('单板固定器')
   expect(find('#checklist').textContent).not.toContain('双板装备')
