@@ -47,6 +47,7 @@
             <button id="importBtn"><svg class="icon"><use href="#i-upload"/></svg>导入备份</button>
             <button id="restoreBtn"><svg class="icon"><use href="#i-reset"/></svg>恢复默认模板</button>
             <p>清单保存在本机浏览器。换设备前请先导出备份。</p>
+            <p id="offlineStatus" hidden></p>
           </div>
         </details>
         <input id="importInput" type="file" accept="application/json,.json" hidden>
@@ -55,9 +56,15 @@
     </div>
   </header>
   <main class="wrap">
+    <section id="storageAlert" class="notice" role="alert" hidden>
+      <p id="storageMessage"></p>
+      <button id="downloadOriginal" hidden>下载原始数据</button>
+      <button id="startOver" hidden>重建清单</button>
+      <button id="reloadBtn">重新加载</button>
+    </section>
     <section class="hero-card" aria-labelledby="tripTitle">
       <div class="hero-content">
-        <div class="eyebrow"><span class="signal"></span><span id="listKind">场景模板</span></div>
+        <div class="eyebrow"><span class="signal"></span><span id="listKind">场景模板</span><span id="offlineBadge" hidden>离线模式</span></div>
         <h2 id="tripTitle">多日道内滑雪</h2>
         <p id="tripDescription"></p>
         <div class="progress-row"><strong id="progressText">0%</strong><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="清单完成进度"><i id="progressBar"></i></div></div>
@@ -89,17 +96,25 @@
       </aside>
       <div class="gear-pane">
         <section class="toolbar" aria-label="装备工具栏">
-          <div class="filters" role="group" aria-label="装备筛选"><button class="filter active" data-filter="all" aria-pressed="true">全部</button><button class="filter" data-filter="todo" aria-pressed="false">未带</button><button class="filter" data-filter="done" aria-pressed="false">已带</button></div>
+          <div class="filters" role="group" aria-label="装备筛选">
+            <button class="filter active" data-filter="all" aria-pressed="true">全部</button>
+            <button class="filter" data-filter="todo" aria-pressed="false">未带</button>
+            <button class="filter" data-filter="done" aria-pressed="false">已带</button>
+            <button class="filter" data-filter="essential" aria-pressed="false" aria-label="只看未带的必带装备">必带未齐</button>
+          </div>
           <label class="search-wrap"><svg class="icon"><use href="#i-search"/></svg><input id="searchInput" type="search" placeholder="搜索装备、分类或备注" aria-label="搜索装备"></label>
           <button class="secondary-btn add-all-btn" id="addItemBtn"><svg class="icon"><use href="#i-plus"/></svg>添加装备</button>
         </section>
-        <label class="optional-toggle" id="backcountryToggle" hidden><svg class="icon"><use href="#i-trees"/></svg>本次含道外野雪<input id="backcountryInput" type="checkbox" role="switch" aria-label="本次含道外野雪"></label>
+        <div class="view-options">
+          <label class="optional-toggle" id="backcountryToggle" hidden><svg class="icon"><use href="#i-trees"/></svg>本次含道外野雪<input id="backcountryInput" type="checkbox" role="switch" aria-label="本次含道外野雪"></label>
+          <label class="grouping"><svg class="icon"><use href="#i-list"/></svg><select id="groupBy" aria-label="装备分组"><option value="category">按分类</option><option value="bag">按包整理</option></select><svg class="icon arrow"><use href="#i-down"/></svg></label>
+        </div>
         <section class="notice" id="safetyNotice" hidden><svg class="icon"><use href="#i-shield"/></svg><p id="safetyText"></p></section>
         <section id="checklist" class="checklist" aria-live="polite"></section>
       </div>
     </div>
   </main>
-  <div id="modalRoot"></div><div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modalRoot"></div><div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

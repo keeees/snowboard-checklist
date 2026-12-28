@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+ln -s "$PWD/node_modules" "$snapshot/node_modules"
+cd "$snapshot"
+npm run check

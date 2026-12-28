@@ -335,3 +335,122 @@ test('two independent trips and a copy retain their own progress with optional a
   expect(find('button[aria-label="第一趟"] small').textContent).toBe('1/29')
   expect(find('button[aria-label="第一趟（副本）"] small').textContent).toBe('2/22')
 })
+
+test('unsupported backup version is rejected without calling confirm or altering saved trips', async () => {
+  createTrip('保留的行程')
+  const before = localStorage.getItem(localStorage.key(0))
+  const consent = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await importBackup({ version: 'v99.0.0', trips: [{ id: 't1', name: '新行程', items: [] }] })
+  await vi.waitFor(() => expect(find('#toast').textContent).toContain('备份版本不受支持'), { timeout: 500 })
+  expect(consent).not.toHaveBeenCalled()
+  expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+  expect(find('#tripTitle').textContent).toBe('保留的行程')
+})
+
+test('oversized backup file is rejected without calling confirm or altering saved trips', async () => {
+  createTrip('保留的行程')
+  const before = localStorage.getItem(localStorage.key(0))
+  const consent = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const input = find('#importInput')
+  const file = new File(['{}'], 'huge.json', { type: 'application/json' })
+  Object.defineProperty(file, 'size', { value: 16 * 1024 * 1024 + 1 })
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  await vi.waitFor(() => expect(find('#toast').textContent).toContain('16 MB'), { timeout: 500 })
+  expect(consent).not.toHaveBeenCalled()
+  expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+})
+
+test('corrupted JSON backup is rejected without calling confirm or altering saved trips', async () => {
+  createTrip('保留的行程')
+  const before = localStorage.getItem(localStorage.key(0))
+  const consent = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const input = find('#importInput')
+  const file = new File(['{not-valid-json'], 'broken.json', { type: 'application/json' })
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+  await vi.waitFor(() => expect(find('#toast').textContent).toContain('备份格式不正确'), { timeout: 500 })
+  expect(consent).not.toHaveBeenCalled()
+  expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+})
+
+test('failed storage write during import rolls back state and preserves previous checklist', async () => {
+  createTrip('写盘前行程')
+  const before = localStorage.getItem(localStorage.key(0))
+  const beforeTitles = titles()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new DOMException('Storage full', 'QuotaExceededError')
+  })
+  await importBackup({
+    version: 'v1.2.0',
+    trips: [{ id: 'imported-1', name: '导入失败行程', items: [] }]
+  })
+  await vi.waitFor(() => expect(find('#toast').textContent).toContain('保存失败'), { timeout: 500 })
+  expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+  expect(find('#tripTitle').textContent).toBe('写盘前行程')
+  expect(titles()).toEqual(beforeTitles)
+})
+
+test('legacy multi keeps its avalanche toggle and checked items across upgrades', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await importBackup({ version: 'v1.0.0', trips: [{ id: 'multi', name: '远途多日滑雪', items: [
+    { id: 'legacy-beacon', name: '雪崩信标', checked: true, category: '雪崩装备' }
+  ] }] })
+  await vi.waitFor(() => expect(find('#tripTitle').textContent).toBe('远途多日滑雪'))
+  expect(find('#backcountryToggle').hidden).toBe(false)
+  expect(find('#backcountryInput').checked).toBe(true)
+  click('#backcountryInput')
+  await openPage()
+  expect(find('#backcountryInput').checked).toBe(false)
+  expect(find('#packedCount').textContent).toBe('0')
+  click('#backcountryInput')
+  expect(find('#packedCount').textContent).toBe('1')
+})
+
+test('v1.3 backups infer a bag without losing checked items and reject invalid new bag values', async () => {
+  const consent = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const item = { id: 'board', name: '雪板', category: '单板装备', checked: true }
+  const trips = [{ id: 'custom', name: '旧行程', items: [item] }]
+  await importBackup({ version: 'v1.3.0', trips })
+  await vi.waitFor(() => expect(find('#tripTitle').textContent).toBe('旧行程'))
+  const before = localStorage.getItem(localStorage.key(0))
+  expect(JSON.parse(before).trips[0].items[0]).toMatchObject({ ...item, bag: '单板包' })
+  item.bag = '非法值'
+  await importBackup({ version: 'v1.4.0', trips })
+  await vi.waitFor(() => expect(find('#toast').textContent).toContain('导入失败'))
+  expect(consent).toHaveBeenCalledTimes(1)
+  expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+})
+
+test('undo restores a deleted trip, then expires on the next saved edit', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  createTrip('周末单板')
+  click('input[aria-label="勾选 单板固定器"]')
+  click('#deleteTripBtn')
+  expect(titles()).not.toContain('周末单板')
+  click('#toast button')
+  await openPage()
+  expect(find('#tripTitle').textContent).toBe('周末单板')
+  expect(find('#packedCount').textContent).toBe('1')
+  click('#resetBtn')
+  click('input[aria-label="勾选 头盔"]')
+  expect(find('#toast button')).toBeNull()
+  expect(find('#packedCount').textContent).toBe('1')
+})
+
+test('missing essentials filter follows the backcountry switch and keeps group totals', () => {
+  click('input[aria-label="勾选 单板雪板"]')
+  click('[data-filter="essential"]')
+  expect(find('.group-head span').textContent).toBe('1 / 5')
+  expect(find('input[aria-label="勾选 单板雪板"]')).toBeNull()
+  expect(find('input[aria-label="勾选 雪崩信标"]')).toBeNull()
+  click('#backcountryInput')
+  expect(find('input[aria-label="勾选 雪崩信标"]')).not.toBeNull()
+  const remaining = document.querySelectorAll('.item').length
+  expect(find('[data-filter="essential"]').textContent).toBe('必带缺 ' + remaining)
+  for (let i = 0; i < remaining; i++) click('.item input')
+  expect(find('.empty').textContent).toContain('没有遗漏')
+  expect(find('[data-filter="essential"]').textContent).toBe('必带已齐')
+  expect(find('#progressText').textContent).not.toBe('100%')
+})

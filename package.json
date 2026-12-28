@@ -1,14 +1,19 @@
 {
   "name": "snowboard-checklist",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite docs",
-    "build": "tsc --noEmit && vite build docs --base=./ --outDir ../dist --emptyOutDir",
-    "test": "vitest run --environment jsdom"
+    "build": "tsc --noEmit && vite build docs --base=./ --outDir ../dist --emptyOutDir && node scripts/build-offline.mjs",
+    "test": "vitest run tests/ --environment jsdom",
+    "test:e2e": "npm run build && playwright test",
+    "check": "npm test && npm run test:e2e",
+    "hooks": "git config --local core.hooksPath .githooks"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "jsdom": "30.0.1",
     "typescript": "6.0.3",
     "vite": "8.3.2",

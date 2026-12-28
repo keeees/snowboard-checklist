@@ -1,6 +1,7 @@
 import { presetTrips, backcountryNotice } from './presets.js'
+import { bags, suggestedBag, packingStats } from './packing.js'
 
-const APP_VERSION = 'v1.3.0'
+const APP_VERSION = 'v1.4.0'
 const STORAGE_KEY = 'snowboard-checklist:v1'
 const MAX_STRING_LENGTH = 500
 const presetsById = new Map(presetTrips.map(trip => [trip.id, trip]))
@@ -12,10 +13,13 @@ const MAX_PERSISTED_TRIPS = 1000
 const MAX_ITEMS_PER_TRIP = 1000
 const TRIP_KINDS = new Set(['preset', 'trip', 'template'])
 const groupIcon = new Map([['单板装备', 'board'], ['护具与雪镜', 'shield'], ['滑雪穿搭', 'shirt'], ['雪场随身', 'pass'], ['行李与证件', 'trip'], ['雪崩装备', 'trees']])
+let storedSnapshot
+let storageBlocked = false
 let state = loadState()
 let currentFilter = 'all'
 let query = ''
 let toastTimer
+let undoAction = null
 let modalCleanup = null
 
 function cloneTrip(trip, options = {}) {
@@ -35,7 +39,7 @@ function cloneState(source = state) {
 }
 
 function isString(value) {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_STRING_LENGTH
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_STRING_LENGTH
 }
 
 function isOptionalString(value) {
@@ -65,7 +69,8 @@ function normalizeTrip(raw) {
     if (!item || !isString(item.id) || !isString(item.category) || !isString(item.name) || typeof item.checked !== 'boolean') throw Error('item')
     if (typeof item.note !== 'undefined' && !isOptionalString(item.note)) throw Error('note')
     for (const key of ['essential', 'rent']) if (typeof item[key] !== 'undefined' && typeof item[key] !== 'boolean') throw Error(key)
-    return { id: item.id, category: item.category, name: item.name, note: item.note || '', essential: item.essential === true, rent: item.rent === true, checked: item.checked }
+    if (item.bag !== undefined && !bags.includes(item.bag)) throw Error('bag')
+    return { id: item.id, category: item.category, name: item.name, note: item.note || '', essential: item.essential === true, rent: item.rent === true, checked: item.checked, bag: item.bag ?? suggestedBag(item.category, item.name) }
   })
   return {
     id: raw.id,
@@ -77,8 +82,8 @@ function normalizeTrip(raw) {
     archived: kind === 'trip' && raw.archived === true,
     icon: preset?.icon,
     setup: normalizeSetup(raw.setup),
-    backcountry: raw.id === 'sb-powder' || raw.backcountry === true,
-    optionalBackcountry: preset ? preset.optionalBackcountry : raw.optionalBackcountry === true,
+    backcountry: raw.id === 'sb-powder' || raw.id === 'powder' || (raw.backcountry ?? raw.id === 'multi'),
+    optionalBackcountry: preset ? preset.optionalBackcountry : (raw.optionalBackcountry ?? raw.id === 'multi'),
     items
   }
 }
@@ -111,36 +116,53 @@ function defaultState() {
   return { trips: presetTrips.map(trip => cloneTrip(trip)), activeId: defaultId }
 }
 
+function blockStorage(message, recoverable = false) {
+  storageBlocked = true
+  document.querySelector('#storageMessage').textContent = message
+  document.querySelector('#downloadOriginal').hidden = !recoverable
+  document.querySelector('#startOver').hidden = !recoverable
+  document.querySelector('#storageAlert').hidden = false
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return defaultState()
-    return normalizeState(JSON.parse(raw))
+    storedSnapshot = localStorage.getItem(STORAGE_KEY)
+    if (storedSnapshot === null) return defaultState()
+    return normalizeState(JSON.parse(storedSnapshot))
   } catch (error) {
     console.warn('无法读取本地清单', error)
-    setTimeout(() => showToast('无法读取本地清单，暂时显示默认模板'), 0)
+    if (storedSnapshot === undefined) {
+      blockStorage('浏览器存储不可用，当前仅可预览。请允许网站存储后重新加载。')
+    } else {
+      blockStorage('原清单无法读取，已暂停保存。请先下载原始数据，再导入备份或重建清单。', true)
+    }
     return defaultState()
   }
 }
 
-function save() {
+function commitState(next, successMessage = '', recover = false) {
+  if (storageBlocked && !recover) {
+    showToast('保存已暂停，请查看页首提示')
+    return false
+  }
+  const raw = JSON.stringify(next)
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    return true
+    if (localStorage.getItem(STORAGE_KEY) !== storedSnapshot) {
+      blockStorage('其他页面已更新清单。请重新加载，避免覆盖最新进度。')
+      showToast('清单已在其他页面更新，本次操作未保存')
+      return false
+    }
+    localStorage.setItem(STORAGE_KEY, raw)
   } catch (error) {
     console.warn('无法写入本地清单', error)
     showToast('保存失败，浏览器存储不可用，刚才的修改未应用')
     return false
   }
-}
-
-function commitState(next, successMessage = '') {
-  const previous = state
+  storedSnapshot = raw
   state = next
-  if (!save()) {
-    state = previous
-    return false
-  }
+  storageBlocked = false
+  document.querySelector('#storageAlert').hidden = true
+  if (undoAction) hideToast()
   if (successMessage) showToast(successMessage)
   return true
 }
@@ -353,14 +375,13 @@ function visibleBase(trip = active()) {
 }
 
 function renderStats() {
-  const items = visibleBase()
-  const packed = items.filter(item => item.checked).length
-  const required = items.filter(item => item.essential)
-  const reqDone = required.filter(item => item.checked).length
-  const pct = items.length ? Math.round(packed / items.length * 100) : 0
+  const { packed, remaining, required, missing, percent: pct } = packingStats(visibleBase())
   document.querySelector('#packedCount').textContent = packed
-  document.querySelector('#unpackedCount').textContent = items.length - packed
-  document.querySelector('#essentialCount').textContent = reqDone + ' / ' + required.length
+  document.querySelector('#unpackedCount').textContent = remaining
+  document.querySelector('#essentialCount').textContent = (required - missing) + ' / ' + required
+  const essential = document.querySelector('[data-filter="essential"]')
+  essential.textContent = required === 0 ? '无必带项' : missing ? '必带缺 ' + missing : '必带已齐'
+  essential.setAttribute('aria-label', essential.textContent + '，只看未带的必带装备')
   document.querySelector('#progressText').textContent = pct + '%'
   const bar = document.querySelector('#progressBar')
   bar.style.width = pct + '%'
@@ -370,46 +391,63 @@ function renderStats() {
 function renderList() {
   const root = document.querySelector('#checklist')
   root.replaceChildren()
-  const groups = Object.create(null)
-  visibleBase().filter(item => {
-    const hay = (item.name + ' ' + item.category + ' ' + item.note).toLowerCase()
-    return hay.includes(query.toLowerCase()) && (currentFilter === 'all' || (currentFilter === 'done' && item.checked) || (currentFilter === 'todo' && !item.checked))
-  }).forEach(item => (groups[item.category] ??= []).push(item))
-  if (!Object.keys(groups).length) {
-    const text = query ? '没有找到这件装备' : currentFilter === 'done' ? '还没有勾选装备' : currentFilter === 'todo' ? '没有未带的装备' : '清单为空，点击「添加装备」开始整理'
-    root.append(el('div', { class: 'empty', text }))
+  const byBag = document.querySelector('#groupBy').value === 'bag'
+  const groups = new Map()
+  for (const item of visibleBase()) {
+    const label = byBag ? item.bag : item.category
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label).push(item)
   }
-  Object.entries(groups).forEach(([category, items]) => {
+  const keyword = query.toLowerCase()
+  for (const [label, group] of groups) {
+    const items = group.filter(item => {
+      if (currentFilter === 'done' && !item.checked) return false
+      if (currentFilter === 'todo' && item.checked) return false
+      if (currentFilter === 'essential' && (item.checked || !item.essential)) return false
+      return [item.name, item.category, item.note, item.bag].some(value => value.toLowerCase().includes(keyword))
+    })
+    if (!items.length) continue
     const section = el('section', { class: 'group' })
-    const done = items.filter(item => item.checked).length
-    const head = el('div', { class: 'group-head' }, [icon(groupIcon.get(category) ?? 'list'), el('h3', { text: category }), el('span', { text: done + ' / ' + items.length })])
-    const add = el('button', { type: 'button', class: 'text-btn', 'aria-label': '在' + category + '中添加装备' }, [icon('plus')])
-    add.addEventListener('click', () => openItemModal(null, category))
+    const done = group.filter(item => item.checked).length
+    const head = el('div', { class: 'group-head' }, [icon(byBag ? 'trip' : groupIcon.get(label) ?? 'list'), el('h3', { text: label }), el('span', { text: done + ' / ' + group.length })])
+    const add = el('button', { type: 'button', class: 'text-btn', 'aria-label': '在' + label + '中添加装备' }, [icon('plus')])
+    add.addEventListener('click', () => byBag ? openItemModal(null, '未分类', label) : openItemModal(null, label))
     head.append(add)
     section.append(head)
-    items.sort((a, b) => Number(a.checked) - Number(b.checked)).forEach(item => section.append(itemNode(item)))
+    items.sort((a, b) => Number(a.checked) - Number(b.checked)).forEach(item => section.append(itemNode(item, byBag)))
     root.append(section)
-  })
+  }
+  if (!root.childElementCount) {
+    const text = query ? '没有找到这件装备' : currentFilter === 'essential' ? '没有遗漏的必带装备' : currentFilter === 'done' ? '还没有勾选装备' : currentFilter === 'todo' ? '没有未带的装备' : '清单为空，点击「添加装备」开始整理'
+    root.append(el('div', { class: 'empty', text }))
+  }
 }
 
-function itemNode(item) {
+function itemNode(item, byBag) {
   const input = el('input', { type: 'checkbox', 'aria-label': '勾选 ' + item.name })
   input.checked = item.checked
   input.dataset.testid = 'item-check-' + item.id
   input.addEventListener('change', () => {
-    const previous = item.checked
-    item.checked = input.checked
-    if (!save()) {
-      item.checked = previous
-      render()
+    const next = cloneState()
+    next.trips.find(trip => trip.id === state.activeId).items.find(entry => entry.id === item.id).checked = input.checked
+    if (!commitState(next)) {
+      input.checked = item.checked
       return
     }
+    const hadFocus = document.activeElement === input
+    const index = hadFocus ? [...document.querySelectorAll('.item input')].indexOf(input) : -1
     render()
+    if (hadFocus) {
+      const visible = [...document.querySelectorAll('.item input')]
+      const target = visible.find(entry => entry.dataset.testid === input.dataset.testid) ?? visible[index] ?? visible.at(-1) ?? document.querySelector('.filter.active')
+      target.focus({ preventScroll: true })
+    }
   })
   const title = el('div', { class: 'item-name' })
   title.append(document.createTextNode(item.name))
   if (item.essential) title.append(el('span', { class: 'must', text: '必带' }))
   if (item.rent) title.append(el('span', { class: 'tag', text: '现场可租' }))
+  if (byBag) title.append(el('span', { class: 'item-category', text: item.category }))
   const main = el('div', { class: 'item-main' }, [title])
   if (item.note) main.append(el('div', { class: 'item-note', text: item.note }))
   const edit = el('button', { type: 'button', class: 'item-edit', 'aria-label': '编辑 ' + item.name }, [icon('edit')])
@@ -421,13 +459,38 @@ function itemNode(item) {
   return el('div', { class: 'item' + (item.checked ? ' done' : '') }, [el('label', {}, [input, main]), edit])
 }
 
-function showToast(message) {
+function hideToast() {
+  clearTimeout(toastTimer)
+  undoAction = null
+  const toast = document.querySelector('#toast')
+  if (toast) {
+    toast.hidden = true
+    toast.classList.remove('show')
+    toast.replaceChildren()
+  }
+}
+
+function showToast(message, undo = null) {
   const toast = document.querySelector('#toast')
   if (!toast) return
+  hideToast()
   toast.textContent = message
+  undoAction = undo
+  if (undo) toast.append(el('button', { type: 'button', text: '撤销', onclick: undo }))
+  toast.hidden = false
   toast.classList.add('show')
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600)
+  toastTimer = setTimeout(hideToast, undo ? 9000 : 3000)
+}
+
+function commitWithUndo(next, message) {
+  const previous = state
+  if (!commitState(next)) return false
+  showToast(message, () => {
+    if (!commitState(previous, '已撤销')) return
+    resetListView()
+    render()
+  })
+  return true
 }
 
 function setupSummary(setup) {
@@ -476,7 +539,7 @@ function openSetupModal() {
   modalA11y(backdrop, modal, stance, document.activeElement)
 }
 
-function openItemModal(item, defaultCategory = '未分类') {
+function openItemModal(item, defaultCategory = '未分类', defaultBag) {
   closeModal()
   const previousFocus = document.activeElement
   const isNew = !item
@@ -493,6 +556,12 @@ function openItemModal(item, defaultCategory = '未分类') {
     input.value = draft[key] || ''
     if (index === 0) firstInput = input
     modal.append(input)
+    if (key === 'category') {
+      const bag = el('select', { id: 'item-bag', name: 'bag' })
+      for (const label of bags) bag.append(new Option(label, label))
+      bag.value = item?.bag ?? defaultBag ?? suggestedBag(defaultCategory, '')
+      modal.append(el('label', { text: '收纳位置', for: 'item-bag' }), bag)
+    }
   })
   const mustId = 'item-essential'
   const must = el('input', { id: mustId, type: 'checkbox', name: 'essential' })
@@ -512,7 +581,7 @@ function openItemModal(item, defaultCategory = '未分类') {
       const next = cloneState()
       const nextTrip = next.trips.find(trip => trip.id === state.activeId)
       nextTrip.items = nextTrip.items.filter(entry => entry.id !== item.id)
-      if (!commitState(next, '装备已删除')) return
+      if (!commitWithUndo(next, '装备已删除')) return
       closeModal()
       render()
     })
@@ -542,7 +611,7 @@ function openItemModal(item, defaultCategory = '未分类') {
     const next = cloneState()
     const nextTrip = next.trips.find(trip => trip.id === state.activeId)
     const nextItem = isNew ? { id: uniqueId('item', new Set(next.trips.flatMap(trip => trip.items.map(entry => entry.id)))), checked: false } : nextTrip.items.find(entry => entry.id === item.id)
-    Object.assign(nextItem, { name, category, note, essential: must.checked, rent: rent.checked })
+    Object.assign(nextItem, { name, category, note, bag: formData.get('bag'), essential: must.checked, rent: rent.checked })
     if (isNew) nextTrip.items.push(nextItem)
     if (!commitState(next, isNew ? '装备已添加' : '装备已更新')) return
     closeModal()
@@ -682,19 +751,11 @@ function deleteActiveTrip() {
   if (!confirm((trip.kind === 'template' ? '删除模板' : '删除行程') + '“' + trip.name + '”？')) return
   const next = cloneState()
   next.trips = next.trips.filter(entry => entry.id !== trip.id)
-  if (!next.trips.length) {
-    const fallback = defaultState()
-    if (!commitState(fallback)) return
-    resetListView()
-    render()
-    showToast('行程已删除，已恢复预设清单')
-    return
-  }
+  if (!next.trips.length) next.trips = defaultState().trips
   next.activeId = next.trips[0].id
-  if (!commitState(next)) return
+  if (!commitWithUndo(next, trip.kind === 'template' ? '模板已删除' : '行程已删除')) return
   resetListView()
   render()
-  showToast(trip.kind === 'template' ? '模板已删除' : '行程已删除')
 }
 
 function toggleArchiveActiveTrip() {
@@ -715,6 +776,7 @@ function toggleArchiveActiveTrip() {
 }
 
 document.querySelector('#addItemBtn').addEventListener('click', () => openItemModal())
+document.querySelector('#groupBy').addEventListener('change', renderList)
 document.querySelector('#editSetupBtn').addEventListener('click', openSetupModal)
 document.querySelector('#importBtn').addEventListener('click', () => document.querySelector('#importInput').click())
 for (const menu of document.querySelectorAll('.dropdown')) {
@@ -758,9 +820,8 @@ document.querySelector('#resetBtn').addEventListener('click', () => {
   if (!confirm('确定清空当前清单的所有勾选吗？')) return
   const next = cloneState()
   next.trips.find(trip => trip.id === state.activeId).items.forEach(item => { item.checked = false })
-  if (!commitState(next)) return
+  if (!commitWithUndo(next, '已重置本次勾选')) return
   render()
-  showToast('已重置本次勾选')
 })
 document.querySelector('#backcountryInput').addEventListener('change', event => {
   const next = cloneState()
@@ -774,18 +835,38 @@ document.querySelector('#backcountryInput').addEventListener('change', event => 
 document.querySelector('#restoreBtn').addEventListener('click', () => {
   if (!confirm('恢复全部单板场景模板？模板内的改动和勾选将清空，个人模板和行程会保留。')) return
   const next = { trips: [...defaultState().trips, ...state.trips.filter(trip => trip.kind !== 'preset')], activeId: state.activeId }
-  if (!commitState(next)) return
+  if (next.trips.length > MAX_PERSISTED_TRIPS) {
+    showToast('清单数量过多，无法恢复全部预设')
+    return
+  }
+  if (!commitWithUndo(next, '已恢复单板场景模板')) return
   resetListView()
   render()
-  showToast('已恢复单板场景模板')
 })
-document.querySelector('#exportBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: 'application/json' })
+
+function downloadData(raw, name) {
+  const blob = new Blob([raw], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = 'snowboard-checklist-' + Date.now() + '.json'
+  link.download = name + '-' + Date.now() + '.json'
   link.click()
-  URL.revokeObjectURL(link.href)
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+document.querySelector('#reloadBtn').addEventListener('click', () => location.reload())
+document.querySelector('#downloadOriginal').addEventListener('click', () => downloadData(storedSnapshot, 'snowboard-original'))
+document.querySelector('#startOver').addEventListener('click', () => {
+  if (!confirm('重建会覆盖本机无法读取的清单。请先下载原始数据。确认继续吗？')) return
+  if (!commitState(defaultState(), '清单已重建', true)) return
+  resetListView()
+  render()
+})
+document.querySelector('#exportBtn').addEventListener('click', () => {
+  if (!document.querySelector('#downloadOriginal').hidden && storageBlocked) {
+    downloadData(storedSnapshot, 'snowboard-original')
+    return
+  }
+  downloadData(JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), ...state }, null, 2), 'snowboard-checklist')
   showToast('备份已导出')
 })
 document.querySelector('#importInput').addEventListener('change', async event => {
@@ -799,7 +880,7 @@ document.querySelector('#importInput').addEventListener('change', async event =>
   let next
   try {
     const data = JSON.parse(await file.text())
-    if (data?.version !== undefined && ![APP_VERSION, 'v1.2.0', 'v1.1.0', 'v1.0.0'].includes(data.version)) {
+    if (data?.version !== undefined && ![APP_VERSION, 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0'].includes(data.version)) {
       showToast('导入失败，备份版本不受支持')
       return
     }
@@ -810,7 +891,7 @@ document.querySelector('#importInput').addEventListener('change', async event =>
     return
   }
   if (!confirm('导入会替换本机的所有行程、模板与勾选进度。请先导出需要保留的清单。确定继续吗？')) return
-  if (!commitState(next, '备份导入成功')) return
+  if (!commitState(next, '备份导入成功', true)) return
   resetListView()
   render()
 })
@@ -824,3 +905,25 @@ document.querySelector('#checklist').addEventListener('contextmenu', event => {
 })
 
 render()
+
+function updateNetworkStatus() {
+  document.querySelector('#offlineBadge').hidden = navigator.onLine
+}
+window.addEventListener('online', updateNetworkStatus)
+window.addEventListener('offline', updateNetworkStatus)
+updateNetworkStatus()
+
+if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
+  const status = document.querySelector('#offlineStatus')
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      status.hidden = false
+      status.textContent = '离线清单已就绪'
+    })
+    .catch(error => {
+      console.warn('离线资源注册失败', error)
+      status.hidden = false
+      status.textContent = '离线资源暂不可用，请联网后重新加载。'
+    })
+}

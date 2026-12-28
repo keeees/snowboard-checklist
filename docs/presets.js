@@ -1,3 +1,5 @@
+import { suggestedBag } from './packing.js'
+
 const board = '单板装备'
 const layers = '滑雪穿搭'
 const protection = '护具与雪镜'
@@ -32,7 +34,7 @@ const onHill = [
 const luggage = [[travel, '单板包与板刃保护套', true], [travel, '换洗衣物与洗漱包'], [travel, '烘鞋器']]
 /** @type {Gear[]} */
 const rescue = [
-  ['雪崩装备', '雪崩信标', true, '检查电量，出发前和同伴互检收发功能'],
+  ['雪崩装备', '雪崩信标', true, '贴身佩戴，检查电量，出发前和同伴互检收发功能'],
   ['雪崩装备', '探杆', true], ['雪崩装备', '雪铲', true],
   ['雪崩装备', '急救包与应急保温毯', true], ['雪崩装备', '离线地图与应急通信设备', true],
   ['雪崩装备', '头灯与备用电池', true], ['雪崩装备', '雪崩气囊背包', false, '使用前检查触发系统']
@@ -80,6 +82,6 @@ export const presetTrips = scenes.map(scene => ({
   backcountry: scene.id === 'sb-powder', optionalBackcountry: !!scene.optionalBackcountry,
   items: (scene.optionalBackcountry ? [...scene.items, ...rescue] : scene.items)
     .map(([category, name, essential = false, note = '', rent = false], index) => ({
-      id: scene.id + '-' + index, category, name, essential, note, rent, checked: false
+      id: scene.id + '-' + index, category, name, essential, note, rent, checked: false, bag: suggestedBag(category, name)
     }))
 }))

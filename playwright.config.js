@@ -1,0 +1,21 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const baseURL = 'http://127.0.0.1:4178/snowboard-checklist/'
+
+export default defineConfig({
+  testDir: './e2e',
+  forbidOnly: true,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
+  timeout: 45000,
+  use: { baseURL, locale: 'zh-CN', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(process.platform === 'darwin' ? [] : [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }]),
+    { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } }
+  ],
+  webServer: {
+    command: 'vite preview --base=/snowboard-checklist/ --host 127.0.0.1 --port 4178 --strictPort',
+    url: baseURL
+  }
+})

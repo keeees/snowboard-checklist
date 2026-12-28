@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["docs/presets.js"]
+  "include": ["docs/presets.js", "docs/packing.js"]
 }
