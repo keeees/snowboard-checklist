@@ -88,7 +88,9 @@ function normalizeTrip(raw, legacySki) {
     if (item.bag !== undefined && !bags.includes(item.bag)) throw Error('bag')
     return { id: item.id, category: item.category, name: item.name, note: item.note || '', essential: item.essential === true, rent: item.rent === true, checked: item.checked, bag: item.bag ?? suggestedBag(item.category, item.name) }
   })
-  const ski = legacySki || ['powder', 'multi', 'resort', 'indoor'].includes(raw.id) || items.some(item => /雪杖|雪仗|双板/.test(item.name))
+  const ski = legacySki || ['powder', 'multi', 'resort', 'indoor'].includes(raw.id) || items.some(item =>
+    /雪杖|雪仗|双板/.test(item.name) || (item.category === '核心雪具' && item.name === '雪板 / 固定器')
+  )
   return {
     id: raw.id,
     name: raw.name,
@@ -1157,7 +1159,7 @@ function highlightSection() {
   document.querySelector('#libraryBtn').setAttribute('aria-current', showingLibrary ? 'page' : 'false')
 }
 
-if (!storageBlocked && storedSnapshot === null) {
+if (!storageBlocked) {
   try {
     document.querySelector('#guidePrompt').hidden = localStorage.getItem(GUIDE_KEY) === 'done'
   } catch (error) {

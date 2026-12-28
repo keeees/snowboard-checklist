@@ -1,5 +1,21 @@
 import { test, expect } from '@playwright/test'
 
+test('从双板链接进入并打包后，刷新保留引导直到主动完成', async ({ page }) => {
+  await page.goto('./?sport=ski')
+  const prompt = page.locator('#guidePrompt')
+  await expect(prompt).toBeVisible()
+  await page.getByLabel('勾选 雪板 / 固定器', { exact: true }).check()
+  await page.reload()
+  await expect(prompt).toBeVisible()
+  await page.locator('#startGuide').click()
+  await page.getByRole('button', { name: '下一步' }).click()
+  await page.getByRole('button', { name: '下一步' }).click()
+  await page.getByRole('button', { name: '完成' }).click()
+  await page.reload()
+  await expect(prompt).toBeHidden()
+  await expect(page.getByLabel('勾选 雪板 / 固定器', { exact: true })).toBeChecked()
+})
+
 test('首次引导跳过、重看完成与分组详情勾选持久化', async ({ page }) => {
   await page.goto('./')
 

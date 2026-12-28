@@ -335,6 +335,34 @@ test.each([
   expect(localStorage.getItem(localStorage.key(0))).toBe(before)
 })
 
+test('v1.4 custom ski lists without poles retain their sport on local upgrade and backup import', async () => {
+  const trip = { id: 'custom', name: '旧站自建行程', items: [
+    { id: 'board', category: '核心雪具', name: '雪板 / 固定器', checked: true },
+    { id: 'boots', category: '核心雪具', name: '雪鞋', checked: false }
+  ] }
+  const key = 'snowboard-checklist:v1'
+  localStorage.setItem(key, JSON.stringify({ trips: [trip] }))
+  await openPage()
+  expect(find('#editSetupBtn').hidden).toBe(true)
+  expect(find('#packedCount').textContent).toBe('1')
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await importBackup({ version: 'v1.4.0', trips: [trip] })
+  await vi.waitFor(() => expect(find('#toast').textContent).toBe('备份导入成功'))
+  expect(JSON.parse(localStorage.getItem(key)).trips[0].sport).toBe('ski')
+  await openPage()
+  expect(find('[data-sport="ski"]').getAttribute('aria-pressed')).toBe('true')
+  expect(find('#packedCount').textContent).toBe('1')
+})
+
+test('an explicit snowboard choice takes precedence over legacy gear names', async () => {
+  const trip = { id: 'custom', name: '单板行程', sport: 'snowboard', items: [
+    { id: 'board', category: '核心雪具', name: '雪板 / 固定器', checked: true }
+  ] }
+  localStorage.setItem('snowboard-checklist:v1', JSON.stringify({ trips: [trip] }))
+  await openPage()
+  expect(find('[data-sport="snowboard"]').getAttribute('aria-pressed')).toBe('true')
+})
+
 test('upgrading v1.4 adds skis without resetting edited snowboard gear or the current trip', async () => {
   createTrip('保留行程')
   click('input[aria-label="勾选 单板雪板"]')
