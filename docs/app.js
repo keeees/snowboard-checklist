@@ -1,9 +1,14 @@
-import { presetTrips, backcountryNotice } from './presets.js'
+import { presetTrips as snowboardPresets, skiPresets, backcountryNotice } from './presets.js'
 import { bags, suggestedBag, packingStats } from './packing.js'
+import { normalizePlan, tripDays, findPlaces, forecast, suggestGear } from './weather.js'
 
-const APP_VERSION = 'v1.4.0'
+const APP_VERSION = 'v1.5.0'
 const STORAGE_KEY = 'snowboard-checklist:v1'
+const GUIDE_KEY = 'snowboard-checklist:guide'
 const MAX_STRING_LENGTH = 500
+const presetTrips = [...snowboardPresets, ...skiPresets]
+const sportNames = { ski: '双板', snowboard: '单板' }
+const lastActive = new Map()
 const presetsById = new Map(presetTrips.map(trip => [trip.id, trip]))
 const defaultId = presetTrips[0].id
 const defaultItemOwners = new Map(presetTrips.flatMap(trip => trip.items.map(item => [item.id, trip.id])))
@@ -12,7 +17,14 @@ const MAX_TRIPS = 100
 const MAX_PERSISTED_TRIPS = 1000
 const MAX_ITEMS_PER_TRIP = 1000
 const TRIP_KINDS = new Set(['preset', 'trip', 'template'])
-const groupIcon = new Map([['单板装备', 'board'], ['护具与雪镜', 'shield'], ['滑雪穿搭', 'shirt'], ['雪场随身', 'pass'], ['行李与证件', 'trip'], ['雪崩装备', 'trees']])
+const groupHues = new Map([
+  ['核心雪具', 'tangerine'], ['保暖分层', 'pink'], ['护具防护', 'sky'], ['电子设备', 'green'], ['证件保险', 'tangerine'],
+  ['洗护药品', 'pink'], ['补给', 'green'], ['衣物', 'pink'], ['雪场必备', 'green'], ['随身物品', 'yellow'],
+  ['双板包', 'tangerine'], ['行李装备', 'yellow'], ['维护工具', 'sky'], ['旅行用品', 'yellow'], ['防水穿戴', 'pink'], ['换洗衣物', 'green'],
+  ['雪崩安全', 'yellow'], ['滑雪装备', 'tangerine'], ['服装', 'pink'], ['安全与应急', 'sky'], ['个人用品', 'pink'], ['安全与通信', 'tangerine'],
+  ['单板装备', 'tangerine'], ['护具与雪镜', 'pink'], ['滑雪穿搭', 'sky'], ['雪场随身', 'green'], ['行李与证件', 'yellow'], ['雪崩装备', 'yellow'],
+  ['单板包', 'tangerine'], ['贴身携带', 'pink'], ['行李箱', 'sky'], ['随身包', 'green'], ['雪场背包', 'yellow']
+])
 let storedSnapshot
 let storageBlocked = false
 let state = loadState()
@@ -28,6 +40,7 @@ function cloneTrip(trip, options = {}) {
   return {
     ...trip,
     kind,
+    plan: kind === 'trip' && trip.plan ? { ...trip.plan } : undefined,
     preset: kind === 'preset',
     archived: kind === 'trip' && trip.archived === true,
     items: trip.items.map(item => ({ ...item, checked: resetChecked ? false : item.checked }))
@@ -58,12 +71,13 @@ function normalizeSetup(setup) {
   return { stance, frontAngle, rearAngle, stanceWidth }
 }
 
-function normalizeTrip(raw) {
+function normalizeTrip(raw, legacySki) {
   if (!raw || !isString(raw.id) || !isString(raw.name) || !Array.isArray(raw.items) || raw.items.length > MAX_ITEMS_PER_TRIP) throw Error('trip')
   const preset = presetsById.get(raw.id)
   const legacyMulti = raw.id === 'multi'
   if (raw.kind !== undefined && !TRIP_KINDS.has(raw.kind)) throw Error('kind')
   const kind = preset ? 'preset' : (raw.kind === 'template' || raw.template === true ? 'template' : 'trip')
+  if (raw.sport !== undefined && !['ski', 'snowboard'].includes(raw.sport)) throw Error('sport')
   for (const key of ['description', 'safety']) if (typeof raw[key] !== 'undefined' && !isOptionalString(raw[key])) throw Error(key)
   for (const key of ['preset', 'backcountry', 'supportsBackcountry', 'optionalBackcountry', 'archived']) if (typeof raw[key] !== 'undefined' && typeof raw[key] !== 'boolean') throw Error(key)
   const items = raw.items.map(item => {
@@ -73,9 +87,11 @@ function normalizeTrip(raw) {
     if (item.bag !== undefined && !bags.includes(item.bag)) throw Error('bag')
     return { id: item.id, category: item.category, name: item.name, note: item.note || '', essential: item.essential === true, rent: item.rent === true, checked: item.checked, bag: item.bag ?? suggestedBag(item.category, item.name) }
   })
+  const ski = legacySki || ['powder', 'multi', 'resort', 'indoor'].includes(raw.id) || items.some(item => /雪杖|雪仗|双板/.test(item.name))
   return {
     id: raw.id,
     name: raw.name,
+    sport: preset?.sport ?? raw.sport ?? (ski ? 'ski' : 'snowboard'),
     description: raw.description || '',
     safety: raw.safety || '',
     kind,
@@ -83,18 +99,19 @@ function normalizeTrip(raw) {
     archived: kind === 'trip' && raw.archived === true,
     icon: preset?.icon,
     setup: normalizeSetup(raw.setup),
-    backcountry: raw.id === 'sb-powder' || raw.id === 'powder' || (legacyMulti && raw.optionalBackcountry === false) || (raw.backcountry ?? legacyMulti),
+    plan: kind === 'trip' && raw.plan !== undefined ? normalizePlan(raw.plan) : undefined,
+    backcountry: raw.id === 'sb-powder' || raw.id === 'ski-powder' || raw.id === 'powder' || (legacyMulti && raw.optionalBackcountry === false) || (raw.backcountry ?? preset?.backcountry ?? legacyMulti),
     optionalBackcountry: preset ? preset.optionalBackcountry : legacyMulti || raw.optionalBackcountry === true,
     items
   }
 }
 
-function normalizeState(data, includeMissingPresets = false) {
+function normalizeState(data, mode = 'load') {
   if (!data || !Array.isArray(data.trips) || !data.trips.length || data.trips.length > MAX_PERSISTED_TRIPS) throw Error('state')
   const tripIds = new Set()
   const itemIds = new Set()
   const trips = data.trips.map(raw => {
-    const trip = normalizeTrip(raw)
+    const trip = normalizeTrip(raw, ['v1.0.0', 'v1.1.0', 'v1.2.0'].includes(data.version))
     if (tripIds.has(trip.id)) throw Error('trip id')
     tripIds.add(trip.id)
     trip.items.forEach(item => {
@@ -104,11 +121,10 @@ function normalizeState(data, includeMissingPresets = false) {
     return trip
   })
   if (typeof data.activeId !== 'undefined' && (!isString(data.activeId) || !tripIds.has(data.activeId))) throw Error('active')
-  if (includeMissingPresets) {
+  if (mode === 'restore' || (mode === 'load' && trips.some(trip => trip.preset))) {
     for (const preset of presetTrips) {
-      if (!tripIds.has(preset.id)) trips.push(cloneTrip(preset))
+      if (!tripIds.has(preset.id) && trips.length < MAX_PERSISTED_TRIPS) trips.push(cloneTrip(preset))
     }
-    if (trips.length > MAX_PERSISTED_TRIPS) throw Error('too many lists')
   }
   return { trips, activeId: data.activeId || trips[0].id }
 }
@@ -214,7 +230,7 @@ function closeModal() {
   document.querySelector('#modalRoot').replaceChildren()
 }
 
-function modalA11y(backdrop, modal, firstInput, previousFocus) {
+function modalA11y(backdrop, modal, firstInput, previousFocus, onClose) {
   if (undoAction) hideToast()
   modal.setAttribute('role', 'dialog')
   modal.setAttribute('aria-modal', 'true')
@@ -227,7 +243,7 @@ function modalA11y(backdrop, modal, firstInput, previousFocus) {
       return
     }
     if (event.key !== 'Tab') return
-    const focusables = [...modal.querySelectorAll('button,input,textarea,select,[tabindex]:not([tabindex="-1"])')].filter(item => !item.disabled && !item.hidden)
+    const focusables = [...modal.querySelectorAll('button,input,textarea,select,a[href],[tabindex]:not([tabindex="-1"])')].filter(item => !item.disabled && !item.closest('[hidden]'))
     if (!focusables.length) return
     const first = focusables[0]
     const last = focusables[focusables.length - 1]
@@ -240,14 +256,17 @@ function modalA11y(backdrop, modal, firstInput, previousFocus) {
     }
   }
   const restoreFocus = () => {
+    if (modalCleanup) return
     let target = previousFocus?.closest('.dropdown')?.querySelector('summary') ?? previousFocus
-    if (!target?.isConnected && previousFocus?.classList.contains('add-all-btn')) target = document.querySelector('.add-all-btn')
+    if (!target?.isConnected && previousFocus?.classList.contains('slab')) target = document.querySelectorAll('.slab')[previousFocus.dataset.index]
+    if (target?.closest('[hidden]')) target = document.querySelector('#guideBtn')
     if (!target?.isConnected && previousFocus?.classList.contains('item-edit')) target = [...document.querySelectorAll('.item-edit')].find(button => button.getAttribute('aria-label') === previousFocus.getAttribute('aria-label'))
-    target?.focus()
+    target?.focus({ preventScroll: true })
   }
   const removeKeydown = () => document.removeEventListener('keydown', onKey)
   modalCleanup = () => {
     removeKeydown()
+    onClose?.()
     document.querySelector('main').inert = false
     document.querySelector('header').inert = false
     requestAnimationFrame(restoreFocus)
@@ -257,7 +276,7 @@ function modalA11y(backdrop, modal, firstInput, previousFocus) {
   })
   document.addEventListener('keydown', onKey)
   document.querySelector('#modalRoot').append(backdrop)
-  requestAnimationFrame(() => firstInput?.focus())
+  requestAnimationFrame(() => firstInput?.focus({ preventScroll: true }))
 }
 
 function resetListView() {
@@ -311,15 +330,20 @@ function canAddList() {
 
 function render() {
   const trip = active()
+  lastActive.set(trip.sport, trip.id)
+  for (const button of document.querySelectorAll('[data-sport]')) button.setAttribute('aria-pressed', String(button.dataset.sport === trip.sport))
+  document.querySelector('#editSetupBtn').hidden = trip.sport === 'ski' && !trip.setup
   document.querySelector('#listKind').textContent = trip.archived ? '已归档' : { preset: '场景模板', template: '个人模板', trip: '我的行程' }[trip.kind]
   document.querySelector('#setupSummary').textContent = setupSummary(trip.setup)
   document.querySelector('#tripTitle').textContent = trip.name
-  document.querySelector('.hero-card').classList.toggle('custom', trip.kind !== 'preset')
+  const summary = document.querySelector('#planSummary')
+  summary.hidden = trip.kind !== 'trip'
+  summary.textContent = trip.plan ? trip.plan.destination + ' · ' + trip.plan.start + ' — ' + trip.plan.end : '设置目的地和日期'
   document.querySelector('#tripDescription').textContent = trip.description
   document.querySelector('#tripDescription').hidden = !trip.description
   renderTabs()
   const notice = document.querySelector('#safetyNotice')
-  const safety = trip.optionalBackcountry && trip.backcountry ? backcountryNotice : trip.safety
+  const safety = trip.optionalBackcountry && trip.backcountry ? [trip.sport === 'ski' && trip.safety, backcountryNotice].filter(Boolean).join(' ') : trip.safety
   notice.hidden = !safety
   document.querySelector('#safetyText').textContent = safety
   const toggle = document.querySelector('#backcountryToggle')
@@ -333,6 +357,26 @@ function render() {
   archiveButton.setAttribute('aria-label', trip.archived ? '恢复归档行程' : '归档行程')
   renderList()
   renderStats()
+}
+
+function selectTrip(id) {
+  if (!commitState({ ...state, activeId: id })) return
+  resetListView()
+  render()
+  showHome()
+}
+
+function selectSport(sport) {
+  if (active().sport === sport && !active().archived) return
+  const saved = state.trips.find(trip => trip.id === lastActive.get(sport) && trip.sport === sport && !trip.archived)
+  const trip = saved ?? state.trips.find(trip => trip.sport === sport && !trip.archived)
+  if (trip) return selectTrip(trip.id)
+  if (!canAddList()) return
+  const first = cloneTrip(presetTrips.find(entry => entry.sport === sport))
+  if (!commitState({ trips: [...state.trips, first], activeId: first.id })) return
+  resetListView()
+  render()
+  showHome()
 }
 
 function renderTabs() {
@@ -355,19 +399,15 @@ function renderTabs() {
         const count = items.filter(item => item.checked).length
         button.append(el('small', { text: count + '/' + items.length }))
       } else if (selected) button.append(icon('check'))
-      button.addEventListener('click', () => {
-        if (!commitState({ ...state, activeId: trip.id })) return
-        resetListView()
-        render()
-      })
+      button.addEventListener('click', () => selectTrip(trip.id))
       tabs.append(button)
     }
     root.append(section)
-    const selected = tabs.querySelector('.active')
-    if (selected) tabs.scrollLeft = selected.offsetLeft
   }
   appendGroup('我的行程', state.trips.filter(trip => trip.kind === 'trip' && !trip.archived))
-  appendGroup('场景模板', state.trips.filter(trip => trip.kind === 'preset'))
+  for (const sport of [active().sport, active().sport === 'ski' ? 'snowboard' : 'ski']) {
+    appendGroup(sportNames[sport] + '模板', state.trips.filter(trip => trip.kind === 'preset' && trip.sport === sport))
+  }
   appendGroup('个人模板', state.trips.filter(trip => trip.kind === 'template'))
   appendGroup('已归档', state.trips.filter(trip => trip.archived))
 }
@@ -390,28 +430,139 @@ function renderStats() {
   bar.parentElement.setAttribute('aria-valuenow', pct)
 }
 
-function renderList() {
-  const root = document.querySelector('#checklist')
-  root.replaceChildren()
-  const byBag = document.querySelector('#groupBy').value === 'bag'
+function groupedItems(byBag) {
   const groups = new Map()
   for (const item of visibleBase()) {
     const label = byBag ? item.bag : item.category
     if (!groups.has(label)) groups.set(label, [])
     groups.get(label).push(item)
   }
-  const keyword = query.toLowerCase()
+  return groups
+}
+
+function renderDaybars(groups, byBag) {
+  const root = document.querySelector('#daybars')
+  root.replaceChildren()
+  const labels = [...groups.keys()]
+  if (!byBag && groups.has('雪崩装备') && active().optionalBackcountry && active().sport === 'snowboard') {
+    labels.splice(labels.indexOf('雪崩装备'), 1)
+    labels.unshift('雪崩装备')
+  }
+  const current = labels.find(label => groups.get(label).some(item => !item.checked))
+  for (const [index, label] of labels.entries()) {
+    const items = groups.get(label)
+    const { packed, remaining, missing } = packingStats(items)
+    const live = label === current
+    const height = Math.max(46, Math.min(144, items.length * 16))
+    const slab = el('button', {
+      class: 'slab' + (live ? ' live' : remaining ? '' : ' finished'), 'data-hue': groupHues.get(label) ?? 'sky',
+      'aria-haspopup': 'dialog', 'data-index': index,
+      onclick: () => openDetail(label, labels, byBag)
+    })
+    const title = el('span', { class: 'slab-title' })
+    if (!remaining) title.append(icon('check'))
+    title.append(el('span', { text: label }))
+    const total = el('span', { class: 'slab-total', text: packed + ' / ' + items.length })
+    slab.append(title, total)
+    if (live) {
+      slab.style.setProperty('--progress', packed / items.length)
+      title.append(el('small', { text: '下一件 · ' + items.find(item => !item.checked).name }))
+      total.append(el('small', { text: '已带' }))
+      const figure = el('span', { class: 'figure' }, [el('strong', { text: remaining }), '件待带'])
+      slab.append(el('span', { class: 'slab-foot' }, [figure, el('span', { class: 'go-disc' }, [icon('next')])]))
+    } else {
+      if (remaining && height >= 60) total.append(el('small', { text: missing ? '必带缺 ' + missing : '必带已齐' }))
+      if (remaining && height >= 70) slab.classList.add('tall')
+      slab.style.height = (remaining ? height : 46) + 'px'
+    }
+    root.append(slab)
+  }
+  if (labels.length && !current) root.prepend(el('p', { class: 'all-packed', text: '全部打包好了，出发吧！' }))
+}
+
+function openDetail(label, labels, byBag) {
+  closeModal()
+  const previousFocus = document.activeElement
+  const backdrop = el('div', { class: 'modal-backdrop detail-backdrop' })
+  const view = el('section', { id: 'groupDetail', class: 'modal detail' })
+  const back = el('button', { id: 'closeDetail', 'aria-label': '返回清单', onclick: closeModal }, [icon('down')])
+  const add = el('button', { 'aria-label': '添加到本组', onclick: () => byBag ? openItemModal(null, '未分类', label) : openItemModal(null, label) }, [icon('plus')])
+  const count = el('strong')
+  const progress = el('span', { 'aria-live': 'polite' })
+  const top = el('div', { class: 'detail-top' }, [el('div', { class: 'detail-tools' }, [back, progress, add]),
+    el('div', { class: 'poster' }, [count, el('span', { text: '件待带' })])])
+  const body = el('div', { class: 'detail-body' })
+  const heading = el('h2', { id: 'modalTitle' })
+  const list = el('div', { class: 'detail-items' })
+  const next = el('button', { class: 'up-next' })
+  const showList = el('button', { class: 'ghost-btn', text: '装备明细', onclick: () => { closeModal(); jumpTo('#gearPane') } })
+  body.append(heading, list, el('div', { class: 'detail-actions' }, [el('button', { class: 'primary-btn', text: '返回清单', onclick: closeModal }), showList]))
+  view.append(top, body, next)
+  const draw = () => {
+    const groups = groupedItems(byBag)
+    const items = groups.get(label)
+    view.dataset.hue = groupHues.get(label) ?? 'sky'
+    heading.textContent = label
+    const updateCount = () => {
+      const stats = packingStats(groupedItems(byBag).get(label))
+      count.textContent = stats.remaining
+      count.dataset.digits = String(stats.remaining).length
+      progress.textContent = '已带 ' + stats.packed + ' / ' + items.length + ' 件'
+    }
+    updateCount()
+    list.replaceChildren()
+    for (const item of items) {
+      const input = el('input', { type: 'checkbox', 'aria-label': '打包 ' + item.name })
+      input.checked = item.checked
+      input.addEventListener('change', () => {
+        if (!setPacked(item.id, input.checked)) {
+          input.checked = !input.checked
+          return
+        }
+        render()
+        updateCount()
+      })
+      const row = el('label', {}, [input, el('span', { text: item.name })])
+      if (item.essential) row.append(el('small', { text: '必带' }))
+      if (item.rent) row.append(el('small', { text: '可租' }))
+      list.append(row)
+    }
+    const index = labels.indexOf(label)
+    const upcoming = labels.slice(index + 1).concat(labels.slice(0, index)).find(key => groups.get(key).some(item => !item.checked))
+    next.hidden = !upcoming
+    if (!upcoming) return
+    next.dataset.hue = groupHues.get(upcoming) ?? 'sky'
+    next.replaceChildren(el('span', {}, [el('small', { text: '下一组' }), upcoming]), packingStats(groups.get(upcoming)).remaining + ' 件待带', icon('next'))
+    next.onclick = () => {
+      label = upcoming
+      draw()
+      view.scrollTop = 0
+      back.focus({ preventScroll: true })
+    }
+  }
+  draw()
+  backdrop.append(view)
+  modalA11y(backdrop, view, back, previousFocus)
+}
+
+function renderList() {
+  const root = document.querySelector('#checklist')
+  root.replaceChildren()
+  const byBag = document.querySelector('#groupBy').value === 'bag'
+  const groups = groupedItems(byBag)
+  renderDaybars(groups, byBag)
+  const keyword = query.toLowerCase().replaceAll('雪仗', '雪杖')
   for (const [label, group] of groups) {
     const items = group.filter(item => {
       if (currentFilter === 'done' && !item.checked) return false
       if (currentFilter === 'todo' && item.checked) return false
       if (currentFilter === 'essential' && (item.checked || !item.essential)) return false
-      return [item.name, item.category, item.note, item.bag].some(value => value.toLowerCase().includes(keyword))
+      return [item.name, item.category, item.note, item.bag].some(value => value.toLowerCase().replaceAll('雪仗', '雪杖').includes(keyword))
     })
     if (!items.length) continue
-    const section = el('section', { class: 'group' })
+    const section = el('section', { class: 'group', 'data-hue': groupHues.get(label) ?? 'sky' })
     const done = group.filter(item => item.checked).length
-    const head = el('div', { class: 'group-head' }, [icon(byBag ? 'trip' : groupIcon.get(label) ?? 'list'), el('h3', { text: label }), el('span', { text: done + ' / ' + group.length })])
+    const head = el('div', { class: 'group-head' }, [el('h3', { text: label }), el('span', { text: done + ' / ' + group.length })])
     const add = el('button', { type: 'button', class: 'text-btn', 'aria-label': '在' + label + '中添加装备' }, [icon('plus')])
     add.addEventListener('click', () => byBag ? openItemModal(null, '未分类', label) : openItemModal(null, label))
     head.append(add)
@@ -425,14 +576,18 @@ function renderList() {
   }
 }
 
+function setPacked(id, checked) {
+  const next = cloneState()
+  next.trips.find(trip => trip.id === state.activeId).items.find(entry => entry.id === id).checked = checked
+  return commitState(next)
+}
+
 function itemNode(item, byBag) {
   const input = el('input', { type: 'checkbox', 'aria-label': '勾选 ' + item.name })
   input.checked = item.checked
   input.dataset.testid = 'item-check-' + item.id
   input.addEventListener('change', () => {
-    const next = cloneState()
-    next.trips.find(trip => trip.id === state.activeId).items.find(entry => entry.id === item.id).checked = input.checked
-    if (!commitState(next)) {
+    if (!setPacked(item.id, input.checked)) {
       input.checked = item.checked
       return
     }
@@ -623,7 +778,154 @@ function openItemModal(item, defaultCategory = '未分类', defaultBag) {
   modalA11y(backdrop, modal, firstInput, previousFocus)
 }
 
-function openTripModal() {
+function planFields(modal, plan) {
+  const destination = el('input', { id: 'destination', maxlength: 100, placeholder: '例如崇礼、白马村' })
+  const start = el('input', { id: 'departure', type: 'date' })
+  const end = el('input', { id: 'returnDate', type: 'date' })
+  destination.value = plan?.destination ?? ''
+  start.value = plan?.start ?? ''
+  end.value = plan?.end ?? ''
+  modal.append(el('label', { for: 'destination', text: '目的地' }), destination,
+    el('div', { class: 'dates' }, [el('label', {}, ['出发日期', start]), el('label', {}, ['返程日期', end])]))
+  function read() {
+    if (!destination.value.trim() && !start.value && !end.value) return undefined
+    try {
+      return normalizePlan({ destination: destination.value, start: start.value, end: end.value })
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      showToast(error.message)
+      return false
+    }
+  }
+  return { destination, start, end, read }
+}
+
+function openAdvice() {
+  const trip = active()
+  if (trip.kind !== 'trip') {
+    openTripModal(true)
+    return
+  }
+  closeModal()
+  const backdrop = el('div', { class: 'modal-backdrop' })
+  const modal = el('form', { class: 'modal advice' })
+  modal.append(el('h2', { id: 'modalTitle', text: '打包建议' }), el('p', { class: 'form-note', text: trip.name }))
+  const fields = planFields(modal, trip.plan)
+  const search = el('button', { type: 'button', class: 'primary-btn', text: '查询天气' })
+  const local = el('button', { type: 'button', class: 'ghost-btn', text: '仅按天数' })
+  const status = el('p', { role: 'status', class: 'advice-status' })
+  const choices = el('div', { class: 'place-options' })
+  const results = el('div', { class: 'advice-results' })
+  const submit = el('button', { type: 'submit', class: 'primary-btn', text: '保存行程信息' })
+  modal.append(el('p', { class: 'form-note' }, ['查询时向 ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noreferrer', text: 'Open-Meteo' }),
+    ' 发送地名和所选坐标。日期在本机匹配。预报按当地城镇估算，山顶天气和雪崩风险请另查。']),
+    el('div', { class: 'advice-actions' }, [search, local]), choices, status, results,
+    el('div', { class: 'modal-actions' }, [el('button', { type: 'button', class: 'ghost-btn', text: '取消', onclick: closeModal }), submit]))
+  let controller
+  let suggestions = []
+  function resetResults() {
+    controller?.abort()
+    choices.replaceChildren()
+    results.replaceChildren()
+    status.textContent = ''
+    suggestions = []
+    submit.textContent = '保存行程信息'
+  }
+  for (const field of [fields.destination, fields.start, fields.end]) field.addEventListener('input', resetResults)
+  function display(plan, weather, message) {
+    const days = tripDays(plan.start, plan.end)
+    status.textContent = days + ' 天 · ' + message
+    results.replaceChildren()
+    suggestions = suggestGear(days, weather, trip.items, trip.sport)
+    if (!suggestions.length) results.append(el('p', { class: 'form-note', text: '按当前条件，没有需要补充的装备。' }))
+    for (const [index, item] of suggestions.entries()) {
+      const checkbox = el('input', { type: 'checkbox', name: 'suggestion', value: index, 'aria-label': item.name })
+      results.append(el('label', {}, [checkbox, el('span', {}, [item.name, el('small', { text: item.note })])]))
+    }
+    submit.textContent = '保存行程信息'
+  }
+  results.addEventListener('change', () => {
+    const count = results.querySelectorAll(':checked').length
+    submit.textContent = count ? '确认添加 ' + count + ' 件' : '保存行程信息'
+  })
+  async function lookup(plan, place) {
+    resetResults()
+    const request = new AbortController()
+    controller = request
+    const { signal } = request
+    const timeout = setTimeout(() => request.abort('timeout'), 10000)
+    status.textContent = place ? '正在获取当地预报…' : '正在查找目的地…'
+    try {
+      if (!place) {
+        const places = await findPlaces(plan.destination, signal)
+        if (signal.aborted) return
+        if (!places.length) {
+          display(plan, null, '没找到这个地点，请试试附近城镇。当前仅按天数建议。')
+          return
+        }
+        if (places.length > 1) {
+          status.textContent = '找到多个同名地点，请选择目的地。'
+          for (const option of places) {
+            choices.append(el('button', { type: 'button', text: option.label, onclick: () => lookup(plan, option) }))
+          }
+          return
+        }
+        place = places[0]
+      }
+      const weather = await forecast(place, plan.start, plan.end, signal)
+      if (signal.aborted) return
+      const report = weather ? '最低 ' + weather.minTemp + '°C，单日降雪最多 ' + weather.snowfall + ' cm，最大风速 ' + weather.wind + ' km/h。'
+        : '未来 16 天的预报未覆盖完整行程，仅按天数建议。'
+      display(plan, weather, place.label + '。' + report)
+    } catch (error) {
+      if (controller !== request || (signal.aborted && signal.reason !== 'timeout')) return
+      console.warn('天气查询未完成', error)
+      display(plan, null, '天气暂不可用，仅按天数建议。可稍后重试。')
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+  function getAdvice(online) {
+    const plan = fields.read()
+    if (plan === false) return
+    if (!plan) {
+      resetResults()
+      status.textContent = '请先填写目的地和往返日期。'
+      return
+    }
+    if (online && navigator.onLine) return lookup(plan)
+    resetResults()
+    display(plan, null, online ? '当前离线，仅按天数建议。' : '仅按天数建议，未查询天气。')
+  }
+  search.onclick = () => getAdvice(true)
+  local.onclick = () => getAdvice(false)
+  modal.addEventListener('submit', event => {
+    event.preventDefault()
+    const plan = fields.read()
+    if (plan === false) return
+    const selected = [...results.querySelectorAll(':checked')].map(box => suggestions[Number(box.value)])
+    if (trip.items.length + selected.length > MAX_ITEMS_PER_TRIP) {
+      showToast('每份清单最多保存 ' + MAX_ITEMS_PER_TRIP + ' 件装备')
+      return
+    }
+    const next = cloneState()
+    const target = next.trips.find(entry => entry.id === trip.id)
+    target.plan = plan
+    const ids = new Set(next.trips.flatMap(entry => entry.items.map(item => item.id)))
+    for (const item of selected) {
+      target.items.push({ ...item, id: uniqueId('item', ids), checked: false, essential: false, rent: false, bag: suggestedBag(item.category, item.name) })
+    }
+    if (!commitWithUndo(next, selected.length ? '已添加 ' + selected.length + ' 件装备' : '行程信息已保存')) return
+    closeModal()
+    resetListView()
+    render()
+    showHome()
+  })
+  backdrop.append(modal)
+  modalA11y(backdrop, modal, fields.destination, document.activeElement, resetResults)
+}
+
+function openTripModal(withAdvice = false) {
   closeModal()
   const previousFocus = document.activeElement
   const backdrop = el('div', { class: 'modal-backdrop' })
@@ -631,18 +933,25 @@ function openTripModal() {
   const templates = availableTemplates()
   modal.append(el('h3', { id: 'modalTitle', text: '新建行程' }), el('label', { text: '行程模板', for: 'trip-template' }))
   const template = el('select', { id: 'trip-template', name: 'template' })
-  templates.forEach(source => template.append(el('option', { value: source.id, text: source.kind === 'template' ? '模板 · ' + source.name : source.name })))
   const current = active()
-  template.value = current.kind === 'trip' ? defaultId : current.id
+  for (const sport of [current.sport, current.sport === 'ski' ? 'snowboard' : 'ski']) {
+    const group = el('optgroup', { label: sportNames[sport] })
+    for (const source of templates.filter(entry => entry.sport === sport)) {
+      group.append(el('option', { value: source.id, text: source.kind === 'template' ? '模板 · ' + source.name : source.name }))
+    }
+    template.append(group)
+  }
+  template.value = current.kind === 'trip' ? templates.find(item => item.sport === current.sport).id : current.id
   modal.append(template, el('label', { text: '行程名称', for: 'trip-name' }))
   const input = el('input', { id: 'trip-name', name: 'name', required: 'true', placeholder: '例如：周末北海道' })
   modal.append(input, el('label', { text: '行程说明（可选）', for: 'trip-description' }))
   const note = el('textarea', { id: 'trip-description', name: 'description', placeholder: '留空则使用模板说明' })
-  modal.append(note, el('p', { class: 'form-note', text: '沿用模板的装备和固定器设置，勾选进度从零开始。' }))
+  modal.append(note, el('p', { class: 'form-note', text: withAdvice ? '先新建一份独立行程，再查看建议。模板里的装备不受影响。' : '沿用模板装备，从零开始勾选。目的地和日期选填，可稍后在「建议」中设置。' }))
+  const fields = planFields(modal)
   const actions = el('div', { class: 'modal-actions' })
   const cancel = el('button', { type: 'button', class: 'ghost-btn', text: '取消' })
   cancel.addEventListener('click', closeModal)
-  const ok = el('button', { type: 'submit', class: 'primary-btn', text: '创建' })
+  const ok = el('button', { type: 'submit', class: 'primary-btn', text: withAdvice ? '创建并查看建议' : '创建' })
   actions.append(cancel, ok)
   modal.append(actions)
   modal.addEventListener('submit', event => {
@@ -655,7 +964,10 @@ function openTripModal() {
       return
     }
     if (!canAddList()) return
+    const plan = fields.read()
+    if (plan === false) return
     const trip = freshTripFromTemplate(base)
+    trip.plan = plan
     trip.name = name
     trip.description = description || base.description
     const next = cloneState()
@@ -665,6 +977,11 @@ function openTripModal() {
     resetListView()
     closeModal()
     render()
+    showHome()
+    if (withAdvice) {
+      hideToast()
+      openAdvice()
+    }
   })
   backdrop.append(modal)
   modalA11y(backdrop, modal, input, previousFocus)
@@ -754,7 +1071,7 @@ function deleteActiveTrip() {
   const next = cloneState()
   next.trips = next.trips.filter(entry => entry.id !== trip.id)
   if (!next.trips.length) next.trips = defaultState().trips
-  next.activeId = next.trips[0].id
+  next.activeId = (next.trips.find(entry => entry.sport === trip.sport && !entry.archived) ?? next.trips[0]).id
   if (!commitWithUndo(next, trip.kind === 'template' ? '模板已删除' : '行程已删除')) return
   resetListView()
   render()
@@ -768,7 +1085,7 @@ function toggleArchiveActiveTrip() {
   const nextTrip = next.trips.find(entry => entry.id === trip.id)
   nextTrip.archived = archived
   if (archived) {
-    const fallback = next.trips.find(entry => entry.id !== trip.id && (entry.kind !== 'trip' || !entry.archived))
+    const fallback = next.trips.find(entry => entry.sport === trip.sport && !entry.archived) ?? next.trips.find(entry => !entry.archived)
     if (fallback) next.activeId = fallback.id
   }
   if (!commitState(next)) return
@@ -777,10 +1094,104 @@ function toggleArchiveActiveTrip() {
   showToast(archived ? '行程已归档' : '行程已恢复')
 }
 
+function dismissGuide() {
+  document.querySelector('#guidePrompt').hidden = true
+  try {
+    localStorage.setItem(GUIDE_KEY, 'done')
+  } catch (error) {
+    console.warn('新手引导偏好未保存', error)
+    showToast('引导已关闭，本次未能记住偏好')
+  }
+}
+
+function openGuide() {
+  closeModal()
+  const steps = [
+    ['先选双板或单板', '在页首切换板型，再点「新建行程」选场景。每次出发都有独立进度。直接勾选模板只会改变模板的进度。'],
+    ['点色块，逐件打包', '色块越高，装备越多。点进去勾选，黑线会随进度移动。「装备明细」里还能按包查看、筛选必带和编辑装备。'],
+    ['出发前再核对一次', '在「建议」填目的地和日期，选中想补的装备后确认添加。清单保存在这台设备，换机前记得导出备份。旧清单可用「备份」里的「追加行程」带进来。']
+  ]
+  const backdrop = el('div', { class: 'modal-backdrop' })
+  const modal = el('section', { class: 'modal guide' })
+  const count = el('p', { class: 'form-note' })
+  const title = el('h2', { id: 'modalTitle' })
+  const copy = el('p')
+  const back = el('button', { class: 'ghost-btn' })
+  const forward = el('button', { class: 'primary-btn' })
+  let index = 0
+  function step() {
+    count.textContent = '新手引导 · ' + (index + 1) + ' / ' + steps.length
+    title.textContent = steps[index][0]
+    copy.textContent = steps[index][1]
+    back.textContent = index ? '上一步' : '跳过'
+    forward.textContent = index === steps.length - 1 ? '完成' : '下一步'
+  }
+  function finish() {
+    closeModal()
+    dismissGuide()
+  }
+  back.onclick = () => {
+    if (!index) return finish()
+    index--
+    step()
+  }
+  forward.onclick = () => {
+    if (++index === steps.length) return finish()
+    step()
+  }
+  step()
+  modal.append(el('div', { 'aria-live': 'polite' }, [count, title, copy]), el('div', { class: 'modal-actions' }, [back, forward]))
+  backdrop.append(modal)
+  modalA11y(backdrop, modal, forward, document.activeElement)
+}
+
+function jumpTo(selector) {
+  const section = document.querySelector(selector)
+  section.focus({ preventScroll: true })
+  section.scrollIntoView({ block: 'start' })
+}
+
+function showHome() {
+  document.documentElement.scrollTop = 0
+}
+
+function highlightSection() {
+  const library = document.querySelector('#tripLibrary').getBoundingClientRect()
+  const showingLibrary = library.top <= innerHeight * .45 && library.bottom >= innerHeight * .45
+  document.querySelector('#homeBtn').setAttribute('aria-current', showingLibrary ? 'false' : 'page')
+  document.querySelector('#libraryBtn').setAttribute('aria-current', showingLibrary ? 'page' : 'false')
+}
+
+if (!storageBlocked && storedSnapshot === null) {
+  try {
+    document.querySelector('#guidePrompt').hidden = localStorage.getItem(GUIDE_KEY) === 'done'
+  } catch (error) {
+    console.warn('无法读取引导偏好', error)
+  }
+}
+window.addEventListener('scroll', highlightSection, { passive: true })
+document.querySelector('#homeBtn').addEventListener('click', showHome)
+document.querySelector('#libraryBtn').addEventListener('click', () => jumpTo('#tripLibrary'))
+document.querySelector('#adviceBtn').addEventListener('click', openAdvice)
+document.querySelector('#planSummary').addEventListener('click', openAdvice)
+document.querySelector('#quickAdd').addEventListener('click', () => openItemModal())
+document.querySelector('#startGuide').addEventListener('click', openGuide)
+document.querySelector('#guideBtn').addEventListener('click', openGuide)
+document.querySelector('#skipGuide').addEventListener('click', dismissGuide)
+
 document.querySelector('#addItemBtn').addEventListener('click', () => openItemModal())
 document.querySelector('#groupBy').addEventListener('change', renderList)
 document.querySelector('#editSetupBtn').addEventListener('click', openSetupModal)
-document.querySelector('#importBtn').addEventListener('click', () => document.querySelector('#importInput').click())
+for (const button of document.querySelectorAll('[data-sport]')) {
+  button.addEventListener('click', () => selectSport(button.dataset.sport))
+}
+const importInput = document.querySelector('#importInput')
+for (const id of ['importBtn', 'appendBtn']) {
+  document.getElementById(id).addEventListener('click', () => {
+    importInput.dataset.mode = id === 'appendBtn' ? 'append' : 'restore'
+    importInput.click()
+  })
+}
 for (const menu of document.querySelectorAll('.dropdown')) {
   document.addEventListener('click', event => {
     if (!menu.contains(event.target) || event.target.closest('button')) menu.open = false
@@ -793,7 +1204,8 @@ for (const menu of document.querySelectorAll('.dropdown')) {
   })
 }
 
-document.querySelector('#addTripBtn').addEventListener('click', openTripModal)
+document.querySelector('#addTripBtn').addEventListener('click', () => openTripModal())
+document.querySelector('#newFromLibrary').addEventListener('click', () => openTripModal())
 document.querySelector('#deleteTripBtn').addEventListener('click', deleteActiveTrip)
 document.querySelector('#archiveTripBtn').addEventListener('click', toggleArchiveActiveTrip)
 document.querySelector('#renameTripBtn').addEventListener('click', openRenameModal)
@@ -835,13 +1247,14 @@ document.querySelector('#backcountryInput').addEventListener('change', event => 
   render()
 })
 document.querySelector('#restoreBtn').addEventListener('click', () => {
-  if (!confirm('恢复全部单板场景模板？模板内的改动和勾选将清空，个人模板和行程会保留。')) return
-  const next = { trips: [...defaultState().trips, ...state.trips.filter(trip => trip.kind !== 'preset')], activeId: state.activeId }
+  const sport = active().sport
+  if (!confirm('恢复' + sportNames[sport] + '场景模板？仅清空该板型预设的改动和勾选，其他模板和行程会保留。')) return
+  const next = { trips: [...defaultState().trips.filter(trip => trip.sport === sport), ...state.trips.filter(trip => !trip.preset || trip.sport !== sport)], activeId: state.activeId }
   if (next.trips.length > MAX_PERSISTED_TRIPS) {
     showToast('清单数量过多，无法恢复全部预设')
     return
   }
-  if (!commitWithUndo(next, '已恢复单板场景模板')) return
+  if (!commitWithUndo(next, '已恢复' + sportNames[sport] + '场景模板')) return
   resetListView()
   render()
 })
@@ -871,9 +1284,10 @@ document.querySelector('#exportBtn').addEventListener('click', () => {
   downloadData(JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), ...state }, null, 2), 'snowboard-checklist')
   showToast('备份已导出')
 })
-document.querySelector('#importInput').addEventListener('change', async event => {
+importInput.addEventListener('change', async event => {
   const file = event.target.files[0]
   if (!file) return
+  let append = event.target.dataset.mode === 'append'
   event.target.value = ''
   if (file.size > 16 * 1024 * 1024) {
     showToast('导入失败，文件不能超过 16 MB')
@@ -882,20 +1296,38 @@ document.querySelector('#importInput').addEventListener('change', async event =>
   let next
   try {
     const data = JSON.parse(await file.text())
-    if (data?.version !== undefined && ![APP_VERSION, 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0'].includes(data.version)) {
+    if (data?.version !== undefined && ![APP_VERSION, 'v1.4.0', 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0'].includes(data.version)) {
       showToast('导入失败，备份版本不受支持')
       return
     }
-    next = normalizeState(data, true)
+    append ||= data?.mode === 'append'
+    next = normalizeState(data, append ? 'append' : 'restore')
   } catch (error) {
     console.warn('无法读取清单备份', error)
     showToast('导入失败，备份格式不正确，现有数据未改变')
     return
   }
-  if (!confirm('导入会替换本机的所有行程、模板与勾选进度。请先导出需要保留的清单。确定继续吗？')) return
-  if (!commitState(next, '备份导入成功', true)) return
+  if (append) {
+    const entries = next.trips.filter(trip => !trip.preset)
+    if (!entries.length) return showToast('备份中没有可追加的行程或个人模板')
+    if (entries.length + state.trips.length > MAX_TRIPS) return showToast('追加后将超过 ' + MAX_TRIPS + ' 份，未修改本机清单')
+    if (!confirm('追加 ' + entries.length + ' 份行程或个人模板？现有清单会保留。')) return
+    const tripIds = new Set(state.trips.map(trip => trip.id))
+    const itemIds = new Set(state.trips.flatMap(trip => trip.items.map(item => item.id)))
+    const selected = entries.find(trip => trip.id === next.activeId) ?? entries[0]
+    for (const trip of entries) {
+      trip.id = uniqueId(trip.kind, tripIds)
+      for (const item of trip.items) item.id = uniqueId('item', itemIds)
+    }
+    if (!commitWithUndo({ trips: [...state.trips, ...entries], activeId: selected.id }, '已追加 ' + entries.length + ' 份清单')) return
+  } else {
+    if (!confirm('导入会替换本机的所有行程、模板与勾选进度。请先导出需要保留的清单。确定继续吗？')) return
+    if (!commitState(next, '备份导入成功', true)) return
+    lastActive.clear()
+  }
   resetListView()
   render()
+  showHome()
 })
 document.querySelector('#checklist').addEventListener('contextmenu', event => {
   const row = event.target.closest('.item')
@@ -907,6 +1339,14 @@ document.querySelector('#checklist').addEventListener('contextmenu', event => {
 })
 
 render()
+
+const entryUrl = new URL(location.href)
+const requestedSport = entryUrl.searchParams.get('sport')
+if (['ski', 'snowboard'].includes(requestedSport)) {
+  selectSport(requestedSport)
+  entryUrl.searchParams.delete('sport')
+  history.replaceState(null, '', entryUrl)
+}
 
 function updateNetworkStatus() {
   document.querySelector('#offlineBadge').hidden = navigator.onLine

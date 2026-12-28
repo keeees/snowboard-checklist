@@ -213,7 +213,7 @@ test('deleting the only imported custom list restores the presets', async () => 
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   click('#deleteTripBtn')
   expect(find('#tripTitle').textContent).toBe('多日道内滑雪')
-  expect(titles()).toHaveLength(5)
+  expect(titles()).toHaveLength(9)
 })
 
 test('successful import resets the search and filter view', async () => {
@@ -233,10 +233,11 @@ test('successful import resets the search and filter view', async () => {
   expect(find('#searchInput').value).toBe('')
 })
 
-test('the snowboard edition opens on a resort packing list with five purpose-built scenes', () => {
+test('the snowboard edition opens on a resort list with five snowboard scenes and access to four ski scenes', () => {
   expect(find('#tripTitle').textContent).toBe('多日道内滑雪')
-  expect(titles()).toEqual(['多日道内滑雪', '野雪滑行', '出国滑雪', '雪场当天随身', '室内练习'])
-  for (const scene of titles()) {
+  const snowboard = ['多日道内滑雪', '野雪滑行', '出国滑雪', '雪场当天随身', '室内练习']
+  expect(titles()).toEqual([...snowboard, '道外深粉野雪', '道内雪场一日滑行', '远途多日滑雪', '室内雪场 / 轻装练习'])
+  for (const scene of snowboard) {
     click('button[aria-label="' + scene + '"]')
     const items = find('#checklist').textContent
     expect(items).not.toMatch(/雪杖|雪仗|双板/)
@@ -296,7 +297,7 @@ test('a cancelled backup import does not replace local trips, and an old ski bac
   await vi.waitFor(() => expect(find('#tripTitle').textContent).toBe('我的旧版清单'))
   expect(find('#packedCount').textContent).toBe('1')
   await openPage()
-  expect(titles()).toHaveLength(6)
+  expect(titles()).toHaveLength(10)
   click('button[aria-label="多日道内滑雪"]')
   expect(find('#checklist').textContent).toContain('单板固定器')
   expect(find('#checklist').textContent).not.toContain('双板装备')
@@ -313,6 +314,76 @@ test.each([
   await vi.waitFor(() => expect(find('#toast').textContent).toContain('导入失败'), { timeout: 500 })
   expect(consent).not.toHaveBeenCalled()
   expect(localStorage.getItem(localStorage.key(0))).toBe(before)
+})
+
+test('upgrading v1.4 adds skis without resetting edited snowboard gear or the current trip', async () => {
+  createTrip('保留行程')
+  click('input[aria-label="勾选 单板雪板"]')
+  const key = 'snowboard-checklist:v1'
+  const data = JSON.parse(localStorage.getItem(key))
+  data.trips = data.trips.filter(trip => trip.sport === 'snowboard')
+  data.trips.forEach(trip => { delete trip.sport })
+  data.trips[0].items[0].name = '原有定制装备'
+  localStorage.setItem(key, JSON.stringify(data))
+  await openPage()
+  expect(find('#tripTitle').textContent).toBe('保留行程')
+  expect(find('#packedCount').textContent).toBe('1')
+  click('[data-sport="ski"]')
+  expect(find('#tripTitle').textContent).toBe('道外深粉野雪')
+  click('[data-sport="snowboard"]')
+  expect(find('#tripTitle').textContent).toBe('保留行程')
+  click('button[aria-label="多日道内滑雪"]')
+  expect(find('#checklist').textContent).toContain('原有定制装备')
+})
+
+test('failed save preserves selected advice and a template never copies the location or dates', async () => {
+  createTrip('个人行程')
+  click('#adviceBtn')
+  find('#destination').value = '崇礼'
+  find('#departure').value = '2027-01-01'
+  find('#returnDate').value = '2027-01-04'
+  click('.advice-actions .ghost-btn')
+  click('.advice-results input')
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('full', 'QuotaExceededError') })
+  click('#modalRoot button[type=submit]')
+  expect(find('.advice-results input').checked).toBe(true)
+  expect(find('#checklist').textContent).not.toContain('备用排汗内层')
+  click('#modalRoot button[type=submit]')
+  click('#cloneTripBtn')
+  await openPage()
+  expect(find('#planSummary').textContent).toContain('崇礼')
+  expect(find('#checklist').textContent).toContain('备用排汗内层')
+  click('#saveTemplateBtn')
+  find('#template-name').value = '下次用'
+  click('#modalRoot button[type=submit]')
+  createTrip('新行程')
+  const data = JSON.parse(localStorage.getItem('snowboard-checklist:v1'))
+  expect(data.trips.find(trip => trip.name === '下次用').plan).toBeUndefined()
+  expect(data.trips.find(trip => trip.name === '新行程').plan).toBeUndefined()
+  expect(find('#checklist').textContent).toContain('备用排汗内层')
+})
+
+test('editing a destination discards in-flight lookups even if a late response arrives', async () => {
+  const { promise, resolve } = Promise.withResolvers()
+  const lookup = vi.fn(() => promise)
+  vi.stubGlobal('fetch', lookup)
+  try {
+    createTrip('周末')
+    click('#adviceBtn')
+    find('#destination').value = '崇礼'
+    find('#departure').value = '2027-01-01'
+    find('#returnDate').value = '2027-01-04'
+    click('.advice-actions .primary-btn')
+    find('#destination').value = '白马村'
+    find('#destination').dispatchEvent(new Event('input'))
+    expect(lookup.mock.calls[0][1].signal.aborted).toBe(true)
+    resolve(Response.json({ results: [{ name: '崇礼', latitude: 41, longitude: 115 }] }))
+    await new Promise(done => setTimeout(done, 0))
+    expect(lookup).toHaveBeenCalledTimes(1)
+    expect(find('.advice-status').textContent).toBe('')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 test('two independent trips and a copy retain their own progress with optional avalanche gear', async () => {

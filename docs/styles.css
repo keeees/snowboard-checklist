@@ -1,290 +1,353 @@
 :root {
-  --ink: #142f4b;
-  --muted: #486178;
-  --line: #dfe7ee;
-  --blue: #1163ba;
-  --ice: #e8f3ff;
-  --green: #157653;
-  --soft: #f4f7fa;
-  --round: 18px;
-  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: var(--body);
   color: var(--ink);
-  background: var(--soft);
+  background: var(--canvas);
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-block: 12px var(--dock-clearance);
 }
 * { box-sizing: border-box }
 [hidden], .symbols { display: none !important }
 body, h1, h2, h3, p { margin: 0 }
+body { font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
 body:has(.modal) { overflow: hidden }
-button, input, textarea, select { color: inherit; font: inherit }
-button, summary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 550; font-size: 14px; border: 0; background: transparent; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent }
-button, input, select, textarea { border-radius: 10px }
+button, input, textarea, select, a { color: inherit; font: inherit }
+button, summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  font: var(--value);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
 summary { list-style: none }
 summary::-webkit-details-marker { display: none }
-button:hover, summary:hover { color: var(--blue) }
-button, summary, input { transition: background-color .16s, color .16s, border-color .16s }
-:focus-visible { outline: 3px solid #58a7ef; outline-offset: 2px }
-.icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
-.arrow { width: 15px; height: 15px }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+button:active, summary:active { transform: scale(.985) }
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.arrow { width: 16px; height: 16px }
 details[open] > summary .arrow { transform: rotate(180deg) }
-.wrap { width: min(1120px, 92%); margin-inline: auto }
-.topbar { background: #fff; border-bottom: 1px solid var(--line) }
-.header-inner, .brand, nav, .hero-card, .stats, .progress-row, .toolbar, .filters, .search-wrap, .optional-toggle, .group-head, .item, .item label, .setup-title, .modal-actions { display: flex; align-items: center }
-.header-inner { height: 78px; justify-content: space-between }
-.brand { gap: 11px }
-h1 { font-size: 19px; line-height: 1.35; font-weight: 760; letter-spacing: .5px }
-.brand span { display: block; letter-spacing: 3px; font-size: 10px; font-weight: 800; color: #52708b; margin-top: 2px }
-nav { gap: 24px }
-.primary-btn, .ghost-btn, .secondary-btn { min-height: 43px; padding: 0 17px; white-space: nowrap }
-.primary-btn { background: var(--ink); color: white; box-shadow: 0 2px 4px #142f4b18 }
-.primary-btn:hover { background: #24496f; color: white }
-.secondary-btn { color: var(--blue); border: 1px solid #bfd5ec; background: white }
-.secondary-btn:hover { background: var(--ice); border-color: #8fbee9 }
-.ghost-btn { color: var(--muted); background: var(--soft) }
+.wrap { width: min(100%, 1160px); margin-inline: auto; padding-inline: var(--block-margin) }
+main { padding-bottom: var(--dock-clearance) }
+h2 { font: var(--active-title); letter-spacing: var(--active-tracking) }
+h3 { font: var(--block-title); letter-spacing: var(--block-tracking) }
+.primary-btn, .ghost-btn, .text-btn { padding: 0 18px; min-height: var(--panel-cta-height) }
+.primary-btn { background: var(--primary); color: var(--on-ink) }
+.ghost-btn { background: var(--well) }
+.header-inner, .header-inner h1, .header-inner nav, .stats, .section-title, .group-head, .setup-title,
+.optional-toggle, .item, .item label, .modal-actions, .advice-actions, .detail-tools, .detail-actions, .detail-items label, .slab-foot {
+  display: flex;
+  align-items: center;
+}
+.header-inner { justify-content: space-between; padding: calc(8px + env(safe-area-inset-top)) var(--detail-margin) 0 }
+.header-inner h1 { font: var(--value); gap: 4px; white-space: nowrap }
+.sport-switch { display: flex; background: var(--well); padding: 4px; border-radius: var(--pill); margin: 0 auto 0 16px }
+.sport-switch button { min-height: 36px; padding-inline: 14px; font: var(--mini-label); white-space: nowrap }
+.sport-switch button[aria-pressed=true] { background: var(--ink); color: var(--on-ink) }
+.header-inner nav { gap: 2px }
+#guideBtn, .dropdown summary { min-width: 44px }
+#guideBtn .icon, .dropdown summary .icon { width: 22px; height: 22px }
+#addTripBtn, #newFromLibrary { min-height: 38px; padding-inline: 14px; font: var(--mini-label); gap: 3px }
+#addTripBtn { margin-left: 8px }
 .dropdown { position: relative }
-.dropdown summary { min-height: 42px; font-size: 14px }
-.menu { position: absolute; z-index: 4; top: calc(100% + 7px); right: 0; padding: 6px; background: white; border: 1px solid var(--line); box-shadow: 0 12px 46px #12325725; width: 208px; border-radius: 14px }
-.menu button { width: 100%; padding: 11px; gap: 11px; justify-content: flex-start; font-weight: 500 }
-.menu button:hover { background: var(--soft) }
-.menu p { color: var(--muted); padding: 10px; font-size: 12px; border-top: 1px solid var(--line) }
-#offlineStatus { color: var(--green) }
-#offlineBadge { letter-spacing: 0; padding: 2px 6px; font-size: 11px; background: white; border-radius: 6px }
-#storageAlert { flex-wrap: wrap; align-items: center }
-#storageAlert p { flex: 1 1 330px }
-#storageAlert button { background: #fff9; min-height: 40px; padding: 0 12px; color: #67300d }
-.menu .icon { width: 17px; height: 17px }
-#deleteTripBtn, .modal .text-btn { color: #b53924 }
-main { padding: 26px 0 70px }
-.hero-card {
+.menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  padding: 8px;
+  width: min(248px, 90vw);
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--data-radius);
+}
+.menu button { width: 100%; padding: 10px 12px; justify-content: flex-start; gap: 10px; font-size: 16px }
+.menu button:hover, .trip-tab:hover, .item-edit:hover { background: var(--well) }
+.menu p { padding: 10px 12px; border-top: 1px solid var(--hairline); color: var(--secondary); font: var(--note); line-height: 1.45 }
+.hero-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 8px; margin: var(--title-gap) var(--text-inset) }
+.hero-content { display: contents }
+#tripTitle { font: var(--display); letter-spacing: var(--display-tracking); align-self: center }
+#listMenu { grid-column: 3; grid-row: 1 }
+#listMenu summary { background: var(--well) }
+.progress-row { grid-area: 1 / 2; align-self: center; text-align: right; min-width: 44px }
+.progress-row strong { font: var(--value) }
+.progress { height: 4px; margin-top: 5px; border-radius: var(--pill); background: var(--hairline); overflow: hidden }
+#progressBar { display: block; height: 100%; background: var(--ink) }
+.stats { grid-column: 1/-1; gap: 4px 14px; flex-wrap: wrap; color: var(--secondary); font: var(--note) }
+.stats b { font-weight: 500 }
+#planSummary { grid-column: 1/-1; min-height: 36px; justify-self: start; font: var(--mini-label); text-align: left; text-decoration: underline; text-underline-offset: 3px }
+#guidePrompt, .notice { margin-bottom: var(--title-gap); border-radius: var(--panel-radius); background: var(--well); display: flex; gap: 10px }
+#guidePrompt { align-items: center; justify-content: space-between; padding-inline: var(--block-padding) 12px }
+#guidePrompt button { font: var(--mini-label); min-height: 46px }
+#skipGuide { color: var(--secondary); min-width: 44px }
+.notice { padding: var(--panel-padding); line-height: 1.5; font-size: 15px }
+.notice .icon { margin-top: 1px }
+#storageAlert { flex-wrap: wrap; margin-top: var(--title-gap) }
+#storageAlert p { flex-basis: 100% }
+#storageAlert button { background: var(--canvas); padding-inline: 12px; font-size: 15px }
+
+.workspace { display: grid; grid-template-areas: 'overview' 'gear' 'trips'; grid-template-columns: minmax(0, 1fr); gap: 32px }
+.overview { grid-area: overview; align-self: start }
+.overview, #daybars { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack-gap) }
+.slab {
+  width: 100%;
+  min-height: var(--min-block-height);
+  padding: 0 var(--block-padding);
+  border-radius: var(--block-radius);
+  background: var(--base);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  text-align: left;
+}
+.slab-title { font: var(--block-title); letter-spacing: var(--block-tracking) }
+.slab-title span, .slab-title small { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.slab-total { font: var(--value); text-align: right }
+.slab small { margin-top: 3px; display: block; font: var(--note); letter-spacing: 0; opacity: .8 }
+.slab.tall { align-items: start; padding-top: 16px }
+.slab.finished { background: color-mix(in srgb, var(--base) 45%, var(--canvas)) }
+.finished .slab-title { display: flex; align-items: center; gap: 10px }
+.finished .icon { width: 16px; height: 16px; stroke-width: 3 }
+.slab.live {
+  height: var(--active-height);
+  grid-template-rows: auto 1fr;
+  padding-block: 18px;
   position: relative;
-  background: #e5f3fb url('./ridge.svg') right center / auto 100% no-repeat;
-  border-radius: 23px; padding: 29px 36px; min-height: 240px;
-  box-shadow: inset 0 0 0 1px #193d5b0a;
+  isolation: isolate;
+  overflow: hidden;
+  align-items: start;
+  border-radius: var(--active-radius);
 }
-.hero-content { width: 47%; min-width: 0 }
-.eyebrow { display: flex; align-items: center; gap: 7px; color: #386486; font-size: 13px; font-weight: 650; letter-spacing: 1px }
-.signal { width: 8px; height: 8px; background: #fa743c; border-radius: 50% }
-h2 { margin: 6px 0 4px; font-size: clamp(28px, 3vw, 36px); font-weight: 750; line-height: 1.3; letter-spacing: .015em; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto }
-#tripDescription { color: #395d77; font-size: 14px; overflow-wrap: anywhere }
-.progress-row { gap: 16px; margin-top: 23px; max-width: 334px; font-variant-numeric: tabular-nums }
-#progressText { font-size: 26px; font-weight: 750; line-height: 1.25; letter-spacing: -.6px }
-.progress { height: 8px; background: #bfd9ed; border-radius: 8px; flex: 1; overflow: hidden }
-.progress i { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width .2s }
-.stats { color: #42617a; line-height: 1.2; margin-top: 9px; font-size: 13px }
-.stats b { color: var(--ink); font-size: 14px; margin-left: 3px; font-variant-numeric: tabular-nums }
-.stats span + span { border-left: 1px solid #a8c5da; padding-left: 15px; margin-left: 15px }
-#listMenu { position: absolute; top: 20px; right: 21px }
-#listMenu summary { border-radius: 50%; background: #ffffffeb; min-height: 38px; width: 38px; box-shadow: 0 2px 8px #1b4b7512 }
-#listMenu summary:hover { background: white }
-#listMenu .icon { width: 21px }
-.workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 25px }
-aside, .library, .checklist { display: grid; min-width: 0; gap: 16px }
-.card, .library, .group { border: 1px solid var(--line); background: white; border-radius: var(--round); box-shadow: 0 2px 4px #1f375005 }
-.library { padding: 17px 12px 12px }
-.library-section { min-width: 0 }
-.library-section + .library-section { border-top: 1px solid var(--line); padding-top: 15px }
-.trip-tab-label { font-size: 12px; margin: 0 12px 10px; color: var(--muted); font-weight: 650; letter-spacing: 1.2px }
-.tab-list { display: grid; gap: 4px; position: relative }
-.trip-tab { text-align: left; justify-content: flex-start; padding: 11px 12px; min-height: 45px; width: 100%; color: #354d65; gap: 12px; font-weight: 500; font-size: 15px }
-.trip-tab:hover { background: var(--soft) }
-.tab-name { flex: 1; min-width: 0; overflow-wrap: anywhere }
-.trip-tab > .icon { color: #70849a; width: 20px; height: 20px }
-.trip-tab.active { color: #105bad; background: var(--ice); font-weight: 700 }
-.trip-tab.active .icon { color: currentColor }
-.trip-tab.active .icon:last-child { width: 16px; stroke-width: 2.4 }
-.trip-tab small { font-size: 12px; font-variant-numeric: tabular-nums }
-.setup { padding: 17px 19px; gap: 7px; display: block; text-align: left }
-.setup-title, .travel-rules summary { width: 100%; font-size: 14px; font-weight: 650; gap: 10px }
-.setup-title .pen, .travel-rules .arrow { margin-left: auto; width: 16px; color: #637c96 }
-#setupSummary { display: block; text-wrap: balance; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 7px; line-height: 1.7 }
-.travel-rules summary { padding: 16px 19px; display: flex }
-.travel-rules div { padding: 0 19px 15px; font-size: 13px; line-height: 1.7; color: var(--muted) }
-.travel-rules p + p { margin-top: 8px }
-.toolbar { gap: 12px; justify-content: space-between; margin-bottom: 14px; min-width: 0 }
-.filters { padding: 4px; background: #e6edf3; border-radius: 12px; margin-right: auto }
-.filter { font-weight: 500; height: 35px; color: var(--muted); padding: 0 18px; white-space: nowrap; border-radius: 8px }
-.filter.active { background: white; color: var(--ink); box-shadow: 0 1px 5px #183b5919; font-weight: 650 }
-.search-wrap { background: white; border: 1px solid #d6e1eb; min-width: 0; padding: 0 13px; gap: 9px; height: 43px; border-radius: 10px; width: min(32%, 260px); color: #6b8196 }
-.search-wrap:focus-within { outline: 2px solid var(--blue) }
-.search-wrap .icon { width: 17px }
-.search-wrap input { width: 100%; min-width: 0; border: none; outline: none; color: var(--ink); font-size: 14px; background: transparent; padding: 0 }
-.search-wrap input::placeholder { color: var(--muted) }
-.view-options { display: flex; align-items: center; justify-content: space-between; margin: -5px 0 10px; gap: 5px; flex-wrap: wrap }
-.grouping, .optional-toggle { cursor: pointer; font-size: 13px; color: #415d76; min-height: 36px; gap: 8px; padding: 4px 2px }
-.grouping { display: flex; align-items: center; gap: 5px; margin-left: auto; position: relative; padding: 0 }
-.grouping select { appearance: none; background: transparent; border: none; cursor: pointer; padding: 8px 20px 8px 23px; font-weight: 550 }
-.grouping .icon { position: absolute; left: 0; width: 17px; pointer-events: none }
-.grouping .arrow { left: auto; right: 0; width: 14px }
-.grouping:has([value=bag]:checked), [data-filter=essential].active { color: var(--blue) }
-.optional-toggle .icon { width: 17px }
-.optional-toggle input { margin: 0 0 0 1px; appearance: none; width: 35px; height: 21px; background: #a5b7c8; cursor: pointer; border-radius: 22px; padding: 3px }
-.optional-toggle input:checked { background: var(--blue) }
-.optional-toggle input:before { content: ''; display: block; background: white; width: 15px; height: 15px; border-radius: 50%; transition: transform .15s }
-.optional-toggle input:checked:before { transform: translateX(14px) }
-.notice { padding: 13px 16px; border-radius: 12px; margin-bottom: 15px; background: #fff0da; color: #77441d; font-size: 14px; display: flex; gap: 9px; line-height: 1.6 }
-.group-head { min-height: 57px; gap: 10px; padding: 5px 16px 5px 22px; border-bottom: 1px solid var(--line) }
-.group-head h3 { font-size: 17px; font-weight: 700; overflow-wrap: anywhere }
-.group-head > .icon { width: 22px; height: 22px; color: #1f6bb7 }
-.group-head > span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
-.group-head button, .item-edit { color: #657f96; margin-left: auto; min-height: 40px; width: 40px; flex: none }
-.group-head button:hover, .item-edit:hover { background: var(--ice); color: var(--blue) }
-.item { padding: 0 16px 0 22px; min-height: 62px }
-.item + .item { border-top: 1px solid #edf1f5 }
-.item label { min-width: 0; flex: 1; cursor: pointer; align-self: stretch; gap: 15px; padding: 12px 0 }
-.item input { appearance: none; cursor: pointer; width: 23px; height: 23px; flex: none; margin: 0; border: 1.7px solid #a4b7ca; border-radius: 7px; display: grid; place-items: center }
-.item label:hover input { border-color: var(--blue) }
-.item input:checked { background: var(--green); border-color: var(--green) }
-.item input:checked:after { content: ''; width: 10px; height: 5px; border-left: 2px solid white; border-bottom: 2px solid white; transform: translateY(-1.5px) rotate(-45deg) }
-.item-main { min-width: 0; overflow-wrap: anywhere }
-.item-name { font-size: 15px; font-weight: 550 }
-.done .item-name { color: var(--muted); text-decoration: line-through }
-.item-category { color: var(--muted); font-size: 12px; margin-left: 8px; font-weight: 400 }
-.item-note { font-size: 13px; margin-top: 3px; color: var(--muted) }
-.item-edit .icon { width: 17px; height: 17px; stroke-width: 1.7 }
-.tag, .must { display: inline-block; border-radius: 5px; margin-left: 9px; font-size: 11px; font-weight: 550; vertical-align: 1px; padding: 1px 6px }
-.must { color: #ac481c; background: #fff0e5 }
-.tag { color: var(--blue); background: var(--ice) }
-.empty { text-align: center; padding: 40px; color: var(--muted) }
-.toast { position: fixed; z-index: 10; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); opacity: 0; transform: translate(-50%, 8px); border-radius: 12px; background: #142f4b; color: white; padding: 12px 18px; transition: opacity .18s, transform .18s; pointer-events: none; width: max-content; max-width: 90vw; font-size: 14px; box-shadow: 0 5px 25px #14304e22 }
-.toast.show { opacity: 1; transform: translate(-50%, 0) }
-.toast button { pointer-events: auto; padding: 8px 12px; margin: -8px -8px -8px 10px; color: #a0e7ff; text-decoration: underline }
-.modal-backdrop { position: fixed; z-index: 5; inset: 0; padding: 16px; display: grid; place-items: center; background: #102b4b66; backdrop-filter: blur(4px) }
-.modal { width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: white; border-radius: 21px; padding: 25px; box-shadow: 0 12px 50px #09243e24; min-width: 0 }
-.modal h3 { font-size: 21px; margin-bottom: 12px }
-.modal label { color: #435b73; display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 550 }
-.modal input:not([type=checkbox]), .modal select, .modal textarea { font-size: 16px; padding: 10px 12px; width: 100%; background: white; border: 1px solid #cdd9e4 }
-.modal textarea { min-height: 75px; resize: vertical; display: block }
-.modal .check-line { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; cursor: pointer; min-height: 28px }
-.check-line input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue) }
-.modal-actions { justify-content: flex-end; gap: 10px; margin-top: 24px }
-.modal-actions .text-btn { margin-right: auto; padding: 10px }
-.form-note { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
-@media (max-width: 1070px) {
-  .hero-card { background-size: auto 100%; background-position: right center; min-height: 213px; padding: 24px 28px }
-  .hero-content { width: 47% }
-  .workspace { grid-template-columns: 224px minmax(0, 1fr); gap: 22px }
-  .filter { padding: 0 14px }
-  .search-wrap { flex: 1; padding: 0 10px; gap: 6px }
+/* The line travels between the title and the number, clear of both at every fraction. */
+.slab.live::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(86px + var(--progress) * 48px);
+  background: var(--deep);
+  border-bottom: var(--now-line) solid var(--ink);
+  z-index: -1;
 }
-@media (max-width: 925px) {
-  .hero-card { background-size: auto 100%; background-position: right -34px center }
-  .hero-content { width: 45% }
-  .workspace { grid-template-columns: 202px minmax(0, 1fr); gap: 16px }
-  .toolbar { gap: 8px }
-  .filter { padding: 0 11px }
-  .secondary-btn { padding: 0 11px }
+.live .slab-title { font: var(--active-title); letter-spacing: var(--active-tracking) }
+.live small { opacity: 1; margin-top: 5px }
+.live .slab-total { padding-top: 4px }
+.slab-foot { grid-column: 1/-1; align-self: end; justify-content: space-between; gap: 6px }
+.figure { display: flex; align-items: baseline; gap: 9px; font: var(--block-title); white-space: nowrap }
+.figure strong { font: var(--block-figure); letter-spacing: var(--figure-tracking) }
+.go-disc, #quickAdd { display: grid; place-items: center; border-radius: 50%; background: var(--ink) }
+.go-disc { width: 54px; height: 54px; color: var(--base); flex: none }
+.go-disc .icon, #quickAdd .icon { width: 28px; height: 28px; stroke-width: 2.6 }
+.add-all-btn { min-height: var(--min-block-height); width: 100%; border: 1.5px dashed var(--dashed-outline); justify-content: flex-start; color: var(--secondary); padding: 0 var(--block-padding); font-weight: 500 }
+.all-packed { font: var(--card-headline); margin: 0 var(--text-inset) var(--title-gap) }
+
+#tripLibrary { grid-area: trips }
+#gearPane { grid-area: gear }
+#tripLibrary, #gearPane { margin-inline: var(--text-inset); min-width: 0; align-self: start }
+.section-title { justify-content: space-between; gap: 10px; margin-bottom: var(--title-gap) }
+#tripDescription, .form-note, #setupSummary, .travel-rules p, .empty { font: var(--note); color: var(--secondary); line-height: 1.5 }
+.library-section { margin-top: var(--section-gap) }
+.trip-tab-label { font: var(--value); margin-bottom: 4px }
+.trip-tab { width: 100%; min-height: 50px; justify-content: flex-start; gap: 10px; padding: 9px 12px; border-radius: var(--today-radius); font: var(--body); text-align: left }
+.trip-tab.active { background: var(--selected-tab); font-weight: 600 }
+.trip-tab small, .trip-tab .icon:last-child, .setup-title .pen, .travel-rules .arrow, .optional-toggle input { margin-left: auto }
+.trip-tab small { white-space: nowrap }
+.setup, .travel-rules { display: block; width: 100%; text-align: left; padding-block: 15px; border-top: 1px solid var(--hairline); border-radius: 0 }
+.setup { margin-top: 18px }
+.setup-title, .travel-rules summary { gap: 10px }
+#setupSummary { display: block; margin: 6px 0 0 30px }
+.travel-rules { padding: 0 }
+.travel-rules summary { width: 100%; min-height: 54px }
+.travel-rules p { margin-bottom: 10px }
+.grouping { position: relative }
+.grouping select { appearance: none; background: var(--well); border: 0; border-radius: var(--pill); font: var(--mini-label); padding: 0 32px 0 14px; min-height: 44px; cursor: pointer }
+.grouping .arrow { position: absolute; right: 10px; top: 14px; pointer-events: none }
+.toolbar { display: grid; gap: 10px }
+.filters, .search-wrap { display: flex; align-items: center; border-radius: var(--pill); background: var(--well) }
+.filters { padding: 4px }
+.filter { flex: 1; min-height: 38px; font: var(--mini-label); white-space: nowrap; padding-inline: 6px }
+.filter.active { background: var(--ink); color: var(--on-ink) }
+.search-wrap { padding: 0 16px; gap: 10px; color: var(--secondary) }
+.search-wrap input { width: 100%; min-width: 0; min-height: 46px; background: transparent; border: 0; color: var(--ink); font: var(--body) }
+.search-wrap input::placeholder { color: var(--secondary) }
+.optional-toggle { min-height: 52px; gap: 8px; font: var(--value) }
+.optional-toggle input { appearance: none; background: var(--well); border: 1.5px solid var(--secondary); border-radius: var(--pill); padding: 3px; cursor: pointer; width: 46px; height: 28px }
+.optional-toggle input::before { content: ''; display: block; height: 100%; width: 19px; border-radius: 50%; background: var(--ink) }
+.optional-toggle input:checked { background: var(--ink); border-color: var(--ink) }
+.optional-toggle input:checked::before { background: var(--canvas); margin-left: auto }
+.group { margin-top: var(--section-gap) }
+.group-head { gap: 8px }
+.group-head::before { content: ''; width: 18px; height: 12px; border-radius: var(--legend-radius); background: var(--base); flex: none }
+.group-head span { white-space: nowrap; margin-left: auto; color: var(--secondary); font: var(--note) }
+.group-head button, .item-edit { min-width: 44px; min-height: 44px; padding: 0 }
+.item { border-bottom: 1px solid var(--hairline); padding: 3px 0 }
+.item label { cursor: pointer; flex: 1; min-width: 0; gap: 12px; min-height: 44px; padding: 6px 0 }
+.item-name { font: var(--checklist) }
+.item-note { font: var(--note); line-height: 1.4; color: var(--secondary); margin-top: 4px }
+.must, .tag, .item-category { display: inline-block; vertical-align: middle; margin-left: 6px; font-size: 12px; font-weight: 600; background: var(--well); padding: 4px 7px; border-radius: var(--pill) }
+.item-edit { color: var(--secondary) }
+.item.done .item-name, .detail-items label:has(:checked) span { text-decoration: line-through; opacity: .7 }
+.empty { text-align: center; padding: 28px 0 }
+input[type=checkbox]:not([role=switch]) {
+  appearance: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2.3px solid var(--ink);
+  flex: none;
+  margin: 0;
+  display: grid;
+  place-content: center;
 }
-@media (max-width: 800px) {
-  .wrap { width: calc(100% - 32px) }
-  .header-inner { height: 67px }
-  main { padding-top: 16px }
-  .hero-card { background-size: auto 100%; background-position: right -52px center; min-height: 194px; padding: 19px 22px }
-  .hero-content { width: 55% }
-  .workspace { display: flex; flex-direction: column; gap: 16px; align-items: stretch; margin-top: 15px }
-  aside { grid-template-columns: 1fr 1fr; gap: 10px; align-items: start }
-  .library { grid-column: 1 / -1; background: none; box-shadow: none; border: none; padding: 0; gap: 10px }
-  .library-section + .library-section { padding: 0; border: none }
-  .trip-tab-label { margin: 0 0 6px 2px; font-size: 12px }
-  .tab-list { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 1px 0 }
-  .trip-tab { width: auto; max-width: 90%; flex: none; padding: 8px 10px; min-height: 42px; gap: 6px; background: white; font-size: 14px; border: 1px solid var(--line); scroll-snap-align: start }
-  .trip-tab:focus-visible { outline-offset: -3px }
-  .trip-tab > .icon { width: 17px; height: 17px }
-  .trip-tab.active { border-color: #98c5fa }
-  .trip-tab.active .icon:last-child { display: none }
-  .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .setup, .travel-rules { border-radius: 13px }
-  .setup { padding: 13px 15px }
-  .travel-rules:not([open]) { align-self: stretch }
-  .travel-rules:not([open]) summary { height: 100% }
-  .setup-title, .travel-rules summary { gap: 7px }
-  #setupSummary { margin-top: 3px; font-size: 12px }
-  .travel-rules summary { min-height: 73px; padding: 10px 15px }
-  .toolbar { gap: 12px }
-  .filter { padding: 0 16px }
-  .secondary-btn { padding: 0 14px }
+input[type=checkbox]:not([role=switch]):checked { background: var(--ink) }
+input[type=checkbox]:not([role=switch]):checked::before { content: ''; border: solid var(--check, var(--canvas)); border-width: 0 2px 2px 0; width: 5px; height: 10px; transform: translateY(-1px) rotate(40deg) }
+
+.dock {
+  display: flex;
+  align-items: center;
+  position: fixed;
+  z-index: 3;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 10px;
+  width: min(380px, 100% - 2 * var(--detail-margin));
+  pointer-events: none;
 }
-@media (max-width: 660px) {
-  .hero-card { background-size: auto 100%; background-position: right -83px center; padding: 18px; border-radius: 18px; min-height: 168px }
-  .hero-card:before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #e5f3fb 5%, #e5f3fbd9 33%, transparent 62%); border-radius: inherit }
-  .hero-content { position: relative; width: 55% }
-  .hero-card.custom { background-position: calc(100% + 60px) center }
-  .hero-card.custom:before { background: linear-gradient(90deg, #e5f3fb 0 33%, transparent 74%) }
-  h2 { font-size: 25px; margin: 6px 0 }
-  #tripDescription { display: none }
-  .hero-card.custom #tripDescription { display: block; font-size: 12px; max-height: 4.5em; overflow: auto }
-  .stats span + span { padding-left: 8px; margin-left: 8px }
-  .progress-row { margin-top: 18px; gap: 9px }
-  .progress { max-width: 140px; height: 6px }
-  #progressText { font-size: 22px }
-  .toolbar { display: grid; grid-template-columns: 1fr auto; gap: 10px }
-  .filters { grid-column: 1 / -1; width: 100% }
-  .filter { flex: 1; padding: 0 8px }
-  .add-all-btn { grid-column: 2; grid-row: 2; min-height: 40px }
-  .search-wrap { width: 100%; grid-column: 1; grid-row: 2; height: 40px; gap: 9px }
-  .search-wrap input { font-size: 16px }
-  .search-wrap input::placeholder { font-size: 14px }
-  .group-head { padding: 5px 9px 5px 15px; min-height: 52px; gap: 8px }
-  .group-head h3 { font-size: 16px }
-  .item { padding: 0 8px 0 16px }
-  .item label { gap: 12px }
-  .item input { width: 22px; height: 22px }
-  .item-edit { width: 42px; height: 44px }
-  .checklist { gap: 12px }
-  .tag, .must { margin-left: 6px }
-  #listMenu { top: 13px; right: 12px }
-  #listMenu summary { width: 34px; min-height: 34px }
+.dock nav { flex: 1; display: flex; background: color-mix(in srgb, var(--canvas) 97%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); padding: 4px; border-radius: var(--pill); outline: 1px solid var(--selected-tab) }
+.dock button { pointer-events: auto }
+.dock nav button { flex: 1; min-height: var(--dock-item-height); flex-direction: column; color: var(--secondary); font: var(--tab-label); gap: 4px }
+.dock nav button[aria-current=page] { color: var(--ink); background: var(--selected-tab) }
+.dock .icon { stroke-width: 2.3 }
+#quickAdd { width: var(--dock-action); height: var(--dock-action); color: var(--on-ink) }
+.toast {
+  position: fixed;
+  z-index: 20;
+  bottom: var(--dock-clearance);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  border-radius: var(--data-radius);
+  padding: 14px 20px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: var(--note);
+  line-height: 1.4;
 }
-@media (max-width: 520px) {
-  .wrap { width: calc(100% - 26px) }
-  .brand { gap: 8px }
-  .brand img { width: 35px; height: 35px }
-  .brand span { font-size: 9px; letter-spacing: 2px }
-  h1 { font-size: 16px; letter-spacing: 0 }
-  nav { gap: 14px }
-  nav .primary-btn { min-height: 38px; padding: 0 12px; font-size: 13px; gap: 4px }
-  #backupMenu summary { font-size: 13px; gap: 4px }
-  #backupMenu .arrow { display: none }
-  #backupMenu .icon, nav .primary-btn .icon { width: 16px }
-  #backupMenu .menu { right: -46px }
-  main { padding-top: 13px }
-  .hero-card { min-height: 163px; background-position: calc(75% + 38px) center; padding: 18px 15px; background-color: #e5f3fb }
-  .hero-content { width: 61% }
-  .hero-card.custom { background-position: calc(65% + 14px) center }
-  .stats, .stats b { font-size: 12px }
-  .stats b { margin: 0 }
-  .stats span + span { border: 0; padding: 0; margin-left: 10px }
-  .eyebrow { font-size: 12px }
-  h2 { font-size: 23px }
-  .progress { max-width: 111px }
-  .progress-row { margin-top: 22px }
-  .travel-rules summary, .setup-title { font-size: 13px; gap: 6px }
-  .setup { padding: 11px 12px }
-  .travel-rules summary { min-height: 65px; padding: 10px 12px }
-  #setupSummary { font-size: 11px }
-  .travel-rules[open] { grid-column: 1 / -1 }
-  .setup:has(+ .travel-rules[open]) { grid-column: 1 / -1 }
-  .travel-rules[open] summary { min-height: 50px }
-  .travel-rules div { padding: 0 12px 13px }
-  .view-options { margin: -7px 0 7px }
-  .modal { padding: 20px }
+.toast button { font: var(--value); min-height: 28px; margin-left: 14px; text-decoration: underline; text-underline-offset: 3px }
+.modal-backdrop { display: grid; position: fixed; z-index: 10; inset: 0; place-items: end center; background: color-mix(in srgb, var(--ink) 38%, transparent) }
+.modal {
+  width: min(100%, 480px);
+  min-width: 0;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px var(--detail-margin) calc(22px + env(safe-area-inset-bottom));
+  background: var(--canvas);
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
 }
-@media (max-width: 372px) {
-  .wrap { width: calc(100% - 20px) }
-  .hero-card { padding: 14px 12px; min-height: 146px }
-  .hero-content { width: 66% }
-  h2 { font-size: 21px }
-  nav { gap: 11px }
-  #backupMenu summary .icon { display: none }
-  nav .primary-btn { padding: 0 8px }
-  .stats, .stats b { font-size: 11px }
-  .stats span + span { margin-left: 6px }
-  .setup-title .pen, .travel-rules .arrow { display: none }
-  .item-note { font-size: 12px }
-  .filter { padding: 0 5px }
-  .secondary-btn { padding: 0 9px }
-  .grouping, .optional-toggle { font-size: 12px; gap: 5px }
-  .search-wrap .icon { display: none }
-  .modal-actions { gap: 5px }
-  .modal-actions .text-btn { padding: 7px }
+.modal:not(.detail) #modalTitle { font: var(--active-title); letter-spacing: var(--active-tracking); margin-bottom: var(--title-gap) }
+.modal:not(.detail) label { display: block; font: var(--mini-label); margin-top: 14px }
+.modal input:not([type=checkbox]), .modal textarea, .modal select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  background: var(--well);
+  border: 0;
+  margin-top: 6px;
+  padding: 10px 14px;
+  font: var(--body);
+  border-radius: var(--compare-radius);
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+.modal input[type=date] { appearance: none; padding-inline: 10px }
+.modal textarea { resize: vertical; min-height: 68px }
+.modal .form-note { margin: 10px 0 }
+.modal label.check-line, .modal .advice-results label { display: flex; align-items: center; min-height: 41px; gap: 12px; margin-top: 8px; font: var(--body); cursor: pointer }
+.modal-actions, .advice-actions, .detail-actions { gap: 8px; margin-top: var(--section-gap) }
+.modal-actions > *, .advice-actions > *, .detail-actions > * { flex: auto; font: var(--value); padding: 0 10px }
+.modal-actions .primary-btn { flex-grow: 2 }
+.dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.dates label { min-width: 0 }
+.guide p:not(.form-note) { line-height: 1.65 }
+.advice a { text-underline-offset: 2px }
+.advice-status:not(:empty) { margin-top: var(--title-gap); font: var(--value); line-height: 1.5 }
+.advice-results small { display: block; color: var(--secondary); font: var(--note); line-height: 1.5; margin-top: 3px }
+.place-options button { width: 100%; padding: 8px; border-radius: 0; border-bottom: 1px solid var(--hairline); font-size: 16px }
+.modal.detail { display: flex; flex-direction: column; width: 100%; height: 100dvh; max-height: 100dvh; padding: 0; border-radius: 0; background: var(--base); --check: var(--base) }
+.detail-top {
+  flex: none;
+  min-height: 45.5dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top)) var(--detail-margin) 24px;
+  border-bottom: var(--now-line) solid var(--ink);
+  background: var(--deep);
+}
+.detail-tools { justify-content: space-between; font: var(--value) }
+.detail-tools button { width: var(--round-button); height: var(--round-button); background: var(--ink-tint) }
+.poster { display: flex; align-items: baseline; gap: 18px; font: var(--active-title); padding: 20px 0 0 }
+.poster strong { font: var(--poster-figure); font-size: min(54vw, 216px, 28dvh); letter-spacing: var(--poster-tracking); margin-left: -.04em }
+.poster [data-digits="3"] { font-size: min(38vw, 168px) }
+.poster [data-digits="4"] { font-size: min(28vw, 140px); letter-spacing: -6px }
+.detail-body { padding: var(--section-gap) var(--detail-margin) calc(26px + env(safe-area-inset-bottom)); flex: 1 0 auto }
+.detail-body h2 { font: var(--detail-title); letter-spacing: var(--detail-tracking); margin-bottom: 12px }
+.detail-items label { min-height: 41px; padding: 6px 0; gap: 12px; cursor: pointer; font: var(--checklist) }
+.detail-items span { flex: 1 }
+.detail-items small { font: var(--mini-label) }
+.detail[data-hue=tangerine] .detail-items label:has(:checked) span { opacity: .82 }
+.detail-actions button { min-height: var(--cta-height); font: var(--button) }
+.detail-actions .ghost-btn { background: var(--ink-tint) }
+.up-next { flex: none; margin-top: auto; width: 100%; gap: 12px; padding: 18px 24px calc(22px + env(safe-area-inset-bottom)); text-align: left; border-radius: var(--panel-radius) var(--panel-radius) 0 0; background: var(--base) }
+.up-next span { margin-right: auto; font: var(--block-title) }
+.up-next small { display: block; margin-bottom: 3px; font: var(--note) }
+@media (max-width: 600px) {
+  .header-inner h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .sport-switch { margin: 0 }
+  .sport-switch button { padding-inline: 13px }
+  .overview { min-height: calc(100svh - 220px - env(safe-area-inset-top)); align-content: start }
+  #guidePrompt:not([hidden]) ~ .workspace .overview { min-height: calc(100svh - 245px - env(safe-area-inset-top)) }
+  #backupMenu summary span { display: none }
+  #backupMenu .menu { right: -98px }
+  #tripTitle { font: var(--title); letter-spacing: var(--title-tracking) }
+  .header-inner nav { gap: 0 }
+  #addTripBtn { margin-left: 2px; padding-inline: 10px }
+}
+@media (max-width: 374px) {
+  #tripTitle { font: var(--detail-title) }
+  #addTripBtn .icon { display: none }
+  .sport-switch button { padding-inline: 10px }
+  .stats { gap: 4px 9px; font-size: 14px }
+  #backupMenu .menu { right: -74px }
+  .figure strong { font-size: 54px }
+  .figure { gap: 6px; font-size: 17px }
+  .dates { grid-template-columns: 1fr }
+  .filter { padding-inline: 4px; font-size: 13px }
+  .modal-actions > *, .advice-actions > * { font-size: 16px }
+}
+@media (min-width: 601px) {
+  .modal-backdrop { place-items: center }
+  .modal, .modal.detail { max-height: calc(100dvh - 48px); border-radius: var(--panel-radius) }
+  .modal.detail { width: 490px; height: min(90dvh, 940px) }
+  .detail-top { min-height: min(38dvh, 360px) }
+  .header-inner { padding-top: 16px }
+  .header-inner nav { gap: 12px }
+  .header-inner h1 { font: var(--block-title) }
+}
+@media (min-width: 820px) {
+  .workspace { grid-template-areas: 'overview gear' 'trips gear' '. gear'; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); grid-template-rows: auto auto 1fr; column-gap: 42px }
+  .hero-card { margin-block: 24px }
+  #tripLibrary { margin-bottom: 18vh }
+  #guidePrompt { padding-left: 18px }
+  .header-inner { padding-block: 16px 0 }
+  #guidePrompt button { font-size: 16px }
+}

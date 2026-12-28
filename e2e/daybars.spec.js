@@ -1,0 +1,58 @@
+import { test, expect } from '@playwright/test'
+
+test('首次引导跳过、重看完成与分组详情勾选持久化', async ({ page }) => {
+  await page.goto('./')
+
+  const guidePrompt = page.locator('#guidePrompt')
+  await expect(guidePrompt).toBeVisible()
+  await page.locator('#skipGuide').click()
+  await expect(guidePrompt).toBeHidden()
+
+  await page.reload()
+  await expect(guidePrompt).toBeHidden()
+
+  await page.locator('#guideBtn').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+
+  const nextBtn = dialog.getByRole('button', { name: '下一步' })
+  await nextBtn.click()
+  await nextBtn.click()
+  await dialog.getByRole('button', { name: '完成' }).click()
+  await expect(dialog).toBeHidden()
+
+  const firstSlab = page.locator('#daybars .slab').first()
+  await expect(firstSlab).toContainText('单板装备')
+  await firstSlab.click()
+
+  const detail = page.locator('#groupDetail')
+  await expect(detail).toBeVisible()
+
+  const firstCheckbox = detail.locator('input[type="checkbox"]').first()
+  await expect(detail).toContainText('单板雪板')
+  await firstCheckbox.check()
+
+  await page.locator('#closeDetail').click()
+  await expect(detail).toBeHidden()
+
+  await expect(page.locator('#packedCount')).toHaveText('1')
+  await page.reload()
+  await expect(page.locator('#packedCount')).toHaveText('1')
+})
+
+test('移动端 402 宽色块布局与无横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.goto('./')
+
+  const layout = await page.evaluate(() => {
+    const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth
+    const slabs = [...document.querySelectorAll('#daybars .slab')]
+    const [first, second] = slabs.map(slab => slab.getBoundingClientRect())
+    return { docOverflow, firstLeft: first.left, firstHeight: first.height, gap: second.top - first.bottom }
+  })
+
+  expect(layout.docOverflow).toBe(false)
+  expect(layout.firstLeft).toBeCloseTo(12, 1)
+  expect(layout.firstHeight).toBeCloseTo(226, 1)
+  expect(layout.gap).toBeCloseTo(6, 1)
+})

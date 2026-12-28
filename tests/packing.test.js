@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { bags, packingStats, suggestedBag } from '../docs/packing.js'
-import { presetTrips } from '../docs/presets.js'
+import { presetTrips, skiPresets } from '../docs/presets.js'
 
 describe('suggestedBag', () => {
   test('maps categories and special item names to default bags', () => {
@@ -24,7 +24,7 @@ describe('suggestedBag', () => {
   })
 
   test('assigns every preset item to a valid bag', () => {
-    for (const trip of presetTrips) {
+    for (const trip of [...presetTrips, ...skiPresets]) {
       for (const item of trip.items) {
         expect(bags).toContain(item.bag)
         expect(item.bag).toBe(suggestedBag(item.category, item.name))

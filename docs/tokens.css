@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light;
+  --canvas: #FFFFFF;
+  --well: #F3F4F7;
+  --ink: #16171B;
+  --secondary: #5E616B;
+  --hairline: #E4E6EB;
+  --dashed-outline: #B9BDC7;
+  --tangerine: #FF6A3D;
+  --tangerine-deep: #EF4E1E;
+  --pink: #FFB3CF;
+  --pink-deep: #FF93BB;
+  --sky: #9CCBFF;
+  --sky-deep: #78B5F8;
+  --green: #4FCF8B;
+  --green-deep: #33B974;
+  --yellow: #FFD84F;
+  --yellow-deep: #F6C522;
+  --selected-tab: #16171B17;
+  --ink-tint: #16171B1F;
+  --legend-ghost: #16171B2E;
+  --on-ink: #FFFFFF;
+  --primary: var(--ink);
+  --accent: var(--tangerine);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --poster-figure: 700 216px/.88 var(--font);
+  --poster-tracking: -12px;
+  --block-figure: 700 66px/1 var(--font);
+  --figure-tracking: -3px;
+  --display: 700 40px/1.2 var(--font);
+  --display-tracking: -1.2px;
+  --title: 700 34px/1.2 var(--font);
+  --title-tracking: -1px;
+  --detail-title: 700 30px/1.2 var(--font);
+  --detail-tracking: -.8px;
+  --active-title: 700 26px/1.2 var(--font);
+  --active-tracking: -.6px;
+  --card-headline: 700 22px/1.2 var(--font);
+  --headline-tracking: -.4px;
+  --block-title: 600 20px/1.2 var(--font);
+  --block-tracking: -.3px;
+  --button: 600 18px/1 var(--font);
+  --body: 400 17px/1.2 var(--font);
+  --checklist: 500 18px/1.2 var(--font);
+  --value: 600 17px/1.2 var(--font);
+  --note: 400 15px/1.2 var(--font);
+  --mini-label: 600 14px/1.2 var(--font);
+  --mini-tracking: -.2px;
+  --tab-label: 600 11px/1 var(--font);
+  --legend-radius: 4px;
+  --mini-radius: 10px;
+  --day-radius: 12px;
+  --compare-radius: 14px;
+  --today-radius: 18px;
+  --data-radius: 20px;
+  --block-radius: 26px;
+  --active-radius: 30px;
+  --panel-radius: 30px;
+  --pill: 9999px;
+  --block-margin: 12px;
+  --text-inset: 8px;
+  --detail-margin: 20px;
+  --block-padding: 20px;
+  --panel-padding: 18px;
+  --stack-gap: 6px;
+  --column-gap: 5px;
+  --title-gap: 14px;
+  --section-gap: 22px;
+  --min-block-height: 46px;
+  --active-height: 226px;
+  --data-bar-height: 56px;
+  --compare-bar-height: 38px;
+  --cta-height: 56px;
+  --panel-cta-height: 48px;
+  --round-button: 46px;
+  --dock-item-height: 54px;
+  --dock-action: 62px;
+  --dock-clearance: calc(90px + env(safe-area-inset-bottom));
+  --now-line: 3px;
+}
+
+[data-hue="tangerine"] { --base: var(--tangerine); --deep: var(--tangerine-deep); }
+[data-hue="pink"] { --base: var(--pink); --deep: var(--pink-deep); }
+[data-hue="sky"] { --base: var(--sky); --deep: var(--sky-deep); }
+[data-hue="green"] { --base: var(--green); --deep: var(--green-deep); }
+[data-hue="yellow"] { --base: var(--yellow); --deep: var(--yellow-deep); }

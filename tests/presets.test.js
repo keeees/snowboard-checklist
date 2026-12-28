@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { presetTrips } from '../docs/presets.js'
+import { presetTrips, skiPresets } from '../docs/presets.js'
 
 const EXPECTED_IDS = ['sb-resort', 'sb-powder', 'sb-abroad', 'sb-day', 'sb-indoor']
 const AVALANCHE_TRIO = ['雪崩信标', '探杆', '雪铲']
@@ -7,10 +7,29 @@ const AVALANCHE_TRIO = ['雪崩信标', '探杆', '雪铲']
 const findTrip = id => presetTrips.find(trip => trip.id === id)
 const itemNames = trip => trip.items.map(item => item.name)
 
+test.each([
+  ['ski-powder', '道外深粉野雪', 24, 23, 0, 4, '雪板 / 固定器', '保温水'],
+  ['ski-resort', '道内雪场一日滑行', 16, 10, 0, 1, '雪板 / 固定器', '水与能量棒'],
+  ['ski-multi', '远途多日滑雪', 23, 20, 0, 2, '身份证 / 护照', '备用保暖层'],
+  ['ski-indoor', '室内雪场 / 轻装练习', 9, 3, 3, 3, '防水外套与雪裤', '润唇膏']
+])('原版双板 %s 保留装备顺序、必带、租赁和备注', (id, name, count, required, rentals, notes, first, last) => {
+  const trip = skiPresets.find(entry => entry.id === id)
+  expect(trip).toMatchObject({ name, sport: 'ski' })
+  expect(trip.items).toHaveLength(count)
+  expect(trip.items.filter(item => item.essential)).toHaveLength(required)
+  expect(trip.items.filter(item => item.rent)).toHaveLength(rentals)
+  expect(trip.items.filter(item => item.note)).toHaveLength(notes)
+  expect(trip.items[0].name).toBe(first)
+  expect(trip.items.at(-1).name).toBe(last)
+  expect(itemNames(trip)).toContain(id === 'ski-multi' ? '雪鞋与雪仗' : '雪仗')
+  expect(trip.safety.length).toBeGreaterThan(0)
+})
+
 describe('presetTrips', () => {
-  test('包含五个预设场景且 ID 顺序与结构正确', () => {
+  test('五个单板和四个双板场景的 ID 顺序与结构正确', () => {
     expect(presetTrips.map(trip => trip.id)).toEqual(EXPECTED_IDS)
-    for (const trip of presetTrips) {
+    expect(skiPresets.map(trip => trip.id)).toEqual(['ski-powder', 'ski-resort', 'ski-multi', 'ski-indoor'])
+    for (const trip of [...presetTrips, ...skiPresets]) {
       expect(trip.kind).toBe('preset')
       expect(trip.preset).toBe(true)
       expect(trip.archived).toBe(false)
@@ -22,7 +41,7 @@ describe('presetTrips', () => {
   })
 
   test('所有装备字段合法且同一行程内 ID 唯一', () => {
-    for (const trip of presetTrips) {
+    for (const trip of [...presetTrips, ...skiPresets]) {
       const ids = new Set()
       for (const item of trip.items) {
         expect(typeof item.id).toBe('string')

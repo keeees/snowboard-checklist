@@ -42,7 +42,8 @@ const rescue = [
 
 export const backcountryNotice = '先查当地雪崩预报和路线限制。与受过救援训练的同伴结伴，出发前互检信标。装备齐全不能替代地形判断和救援训练。'
 
-/** @type {{id: string, name: string, icon: string, description: string, optionalBackcountry?: boolean, safety?: string, items: Gear[]}[]} */
+/** @typedef {{id: string, name: string, icon: string, description: string, optionalBackcountry?: boolean, backcountry?: boolean, safety?: string, items: Gear[]}} Scene */
+/** @type {Scene[]} */
 const scenes = [
   {
     id: 'sb-resort', name: '多日道内滑雪', icon: 'mountain',
@@ -76,12 +77,122 @@ const scenes = [
   }
 ]
 
-export const presetTrips = scenes.map(scene => ({
-  id: scene.id, name: scene.name, description: scene.description, kind: 'preset', preset: true,
-  icon: scene.icon, safety: scene.safety ?? '', archived: false,
-  backcountry: scene.id === 'sb-powder', optionalBackcountry: !!scene.optionalBackcountry,
-  items: (scene.optionalBackcountry ? [...scene.items, ...rescue] : scene.items)
-    .map(([category, name, essential = false, note = '', rent = false], index) => ({
+/** @type {Scene[]} */
+const skiScenes = [
+  {
+    id: 'ski-powder', name: '道外深粉野雪', icon: 'trees',
+    description: '出发前逐项确认，和同伴一起安全进山。', safety: '结伴出行，出发前查阅雪崩预报，并与同伴完成信标互检。',
+    backcountry: true, optionalBackcountry: false,
+    items: [
+      ['核心雪具', '雪板 / 固定器', true],
+      ['核心雪具', '雪鞋', true],
+      ['核心雪具', '雪仗', true],
+      ['核心雪具', '止滑皮', true],
+      ['核心雪具', '冰爪'],
+      ['保暖分层', '排汗内层', true],
+      ['保暖分层', '保暖中层', true],
+      ['保暖分层', '防水外层雪服雪裤', true],
+      ['保暖分层', '备用保暖层', true],
+      ['护具防护', '头盔', true],
+      ['护具防护', '雪镜', true, '准备备用镜片'],
+      ['护具防护', '保暖手套', true],
+      ['雪崩装备', '雪崩信标', true, '检查电池电量；出发前与同伴互检'],
+      ['雪崩装备', '探杆', true],
+      ['雪崩装备', '雪铲', true],
+      ['雪崩装备', '气囊包', true, '确认气瓶与扳机'],
+      ['雪崩装备', '急救包', true],
+      ['雪崩装备', '头灯', true],
+      ['雪崩装备', '对讲机', true],
+      ['电子设备', '手机及充电宝', true, '充电宝随身携带，严禁托运'],
+      ['证件保险', '身份证 / 护照与保险凭证', true],
+      ['洗护药品', '防晒霜、润唇膏与常用药品', true],
+      ['补给', '高能补给', true],
+      ['补给', '保温水', true]
+    ]
+  },
+  {
+    id: 'ski-resort', name: '道内雪场一日滑行', icon: 'mountain',
+    description: '轻装出发，把时间留给雪道和练习。', safety: '确认雪场开放信息与天气，注意补水和防晒。',
+    backcountry: false, optionalBackcountry: false,
+    items: [
+      ['核心雪具', '雪板 / 固定器', true],
+      ['核心雪具', '雪鞋', true],
+      ['核心雪具', '雪仗'],
+      ['雪场必备', '雪票 / 雪卡', true],
+      ['保暖分层', '排汗内层', true],
+      ['保暖分层', '保暖中层'],
+      ['保暖分层', '防水外层雪服雪裤', true],
+      ['护具防护', '雪镜', true],
+      ['护具防护', '备用镜片'],
+      ['护具防护', '头盔', true],
+      ['护具防护', '滑雪手套', true],
+      ['电子设备', '手机及充电宝', true, '充电宝随身携带，严禁托运'],
+      ['随身物品', '暖宝宝'],
+      ['洗护药品', '防晒霜与润唇膏', true],
+      ['随身物品', '手机防寒贴'],
+      ['补给', '水与能量棒']
+    ]
+  },
+  {
+    id: 'ski-multi', name: '远途多日滑雪', icon: 'trip',
+    description: '长途旅行的装备与行李，一次整理妥当。', safety: '出发前确认交通、保险和雪场预订信息。',
+    backcountry: true, optionalBackcountry: true,
+    items: [
+      ['证件保险', '身份证 / 护照', true],
+      ['证件保险', '旅行保险凭证', true],
+      ['核心雪具', '雪板 / 固定器', true],
+      ['核心雪具', '雪鞋与雪仗', true],
+      ['行李装备', '板包', true],
+      ['行李装备', '烘鞋器'],
+      ['维护工具', '修刃打蜡工具'],
+      ['保暖分层', '排汗内层', true],
+      ['保暖分层', '保暖中层', true],
+      ['保暖分层', '防水外层雪服雪裤', true],
+      ['护具防护', '头盔与雪镜', true],
+      ['衣物', '备用内层 / 雪袜', true],
+      ['旅行用品', '转换插头', true],
+      ['电子设备', '手机', true],
+      ['电子设备', '充电宝', true, '随身携带，严禁托运'],
+      ['洗护药品', '洗护用品与常用药品', true],
+      ['补给', '旅行补给'],
+      ['雪崩装备', '雪崩信标', true, '检查电池电量；出发前与同伴互检'],
+      ['雪崩装备', '探杆', true],
+      ['雪崩装备', '雪铲', true],
+      ['雪崩装备', '对讲机', true],
+      ['雪崩装备', '急救包', true],
+      ['雪崩装备', '备用保暖层', true]
+    ]
+  },
+  {
+    id: 'ski-indoor', name: '室内雪场 / 轻装练习', icon: 'snow',
+    description: '轻便收纳，专注动作与基础练习。', safety: '室内也要做好热身，按场馆规则滑行。',
+    backcountry: false, optionalBackcountry: false,
+    items: [
+      ['防水穿戴', '防水外套与雪裤', true],
+      ['防水穿戴', '手套与雪袜', true],
+      ['护具防护', '头盔与护具', true],
+      ['换洗衣物', '换洗衣物'],
+      ['核心雪具', '雪板 / 固定器', false, '现场可租', true],
+      ['核心雪具', '雪鞋', false, '现场可租', true],
+      ['核心雪具', '雪仗', false, '现场可租', true],
+      ['随身物品', '水杯'],
+      ['随身物品', '润唇膏']
+    ]
+  }
+]
+
+/** @param {Scene} scene @param {'ski' | 'snowboard'} sport */
+function makePreset(scene, sport) {
+  const gear = sport === 'snowboard' && scene.optionalBackcountry ? [...scene.items, ...rescue] : scene.items
+  return {
+    id: scene.id, name: scene.name, description: scene.description, kind: 'preset', preset: true, sport,
+    icon: scene.icon, safety: scene.safety ?? '', archived: false,
+    backcountry: scene.backcountry ?? scene.id === 'sb-powder', optionalBackcountry: !!scene.optionalBackcountry,
+    items: gear.map(([category, name, essential = false, note = '', rent = false], index) => ({
       id: scene.id + '-' + index, category, name, essential, note, rent, checked: false, bag: suggestedBag(category, name)
     }))
-}))
+  }
+}
+
+export const presetTrips = scenes.map(scene => makePreset(scene, 'snowboard'))
+export const skiPresets = skiScenes.map(scene => makePreset(scene, 'ski'))
