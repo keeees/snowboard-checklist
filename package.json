@@ -1,0 +1,17 @@
+{
+  "name": "snowboard-checklist",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite docs",
+    "build": "tsc --noEmit && vite build docs --base=./ --outDir ../dist --emptyOutDir",
+    "test": "vitest run --environment jsdom"
+  },
+  "devDependencies": {
+    "jsdom": "30.0.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.2",
+    "vitest": "4.1.9"
+  }
+}

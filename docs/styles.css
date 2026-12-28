@@ -1,0 +1,274 @@
+:root {
+  --ink: #142f4b;
+  --muted: #5b7084;
+  --line: #dfe7ee;
+  --blue: #1163ba;
+  --ice: #e8f3ff;
+  --green: #157653;
+  --soft: #f4f7fa;
+  --round: 18px;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: var(--soft);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+body, h1, h2, h3, p { margin: 0 }
+body:has(.modal) { overflow: hidden }
+button, input, textarea, select { color: inherit; font: inherit }
+button, summary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 550; font-size: 14px; border: 0; background: transparent; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent }
+button, input, select, textarea { border-radius: 10px }
+summary { list-style: none }
+summary::-webkit-details-marker { display: none }
+button:hover, summary:hover { color: var(--blue) }
+button, summary, input { transition: background-color .16s, color .16s, border-color .16s }
+:focus-visible { outline: 3px solid #58a7ef; outline-offset: 2px }
+.icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.arrow { width: 15px; height: 15px }
+details[open] > summary .arrow { transform: rotate(180deg) }
+.wrap { width: min(1120px, 92%); margin-inline: auto }
+.topbar { background: #fff; border-bottom: 1px solid var(--line) }
+.header-inner, .brand, nav, .hero-card, .stats, .progress-row, .toolbar, .filters, .search-wrap, .optional-toggle, .group-head, .item, .item label, .setup-title, .modal-actions { display: flex; align-items: center }
+.header-inner { height: 78px; justify-content: space-between }
+.brand { gap: 11px }
+h1 { font-size: 19px; line-height: 1.35; font-weight: 760; letter-spacing: .5px }
+.brand span { display: block; letter-spacing: 3px; font-size: 10px; font-weight: 800; color: #52708b; margin-top: 2px }
+nav { gap: 24px }
+.primary-btn, .ghost-btn, .secondary-btn { min-height: 43px; padding: 0 17px; white-space: nowrap }
+.primary-btn { background: var(--ink); color: white; box-shadow: 0 2px 4px #142f4b18 }
+.primary-btn:hover { background: #24496f; color: white }
+.secondary-btn { color: var(--blue); border: 1px solid #bfd5ec; background: white }
+.secondary-btn:hover { background: var(--ice); border-color: #8fbee9 }
+.ghost-btn { color: var(--muted); background: var(--soft) }
+.dropdown { position: relative }
+.dropdown summary { min-height: 42px; font-size: 14px }
+.menu { position: absolute; z-index: 4; top: calc(100% + 7px); right: 0; padding: 6px; background: white; border: 1px solid var(--line); box-shadow: 0 12px 46px #12325725; width: 208px; border-radius: 14px }
+.menu button { width: 100%; padding: 11px; gap: 11px; justify-content: flex-start; font-weight: 500 }
+.menu button:hover { background: var(--soft) }
+.menu p { color: var(--muted); padding: 10px; font-size: 12px; border-top: 1px solid var(--line) }
+.menu .icon { width: 17px; height: 17px }
+#deleteTripBtn, .modal .text-btn { color: #b53924 }
+main { padding: 26px 0 70px }
+.hero-card {
+  position: relative;
+  background: #e5f3fb url('./ridge.svg') right center / auto 100% no-repeat;
+  border-radius: 23px; padding: 29px 36px; min-height: 240px;
+  box-shadow: inset 0 0 0 1px #193d5b0a;
+}
+.hero-content { width: 47%; min-width: 0 }
+.eyebrow { display: flex; align-items: center; gap: 7px; color: #386486; font-size: 13px; font-weight: 650; letter-spacing: 1px }
+.signal { width: 8px; height: 8px; background: #fa743c; border-radius: 50% }
+h2 { margin: 6px 0 4px; font-size: clamp(28px, 3vw, 36px); font-weight: 750; line-height: 1.3; letter-spacing: .015em; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto }
+#tripDescription { color: #395d77; font-size: 14px; overflow-wrap: anywhere }
+.progress-row { gap: 16px; margin-top: 23px; max-width: 334px; font-variant-numeric: tabular-nums }
+#progressText { font-size: 26px; font-weight: 750; line-height: 1.25; letter-spacing: -.6px }
+.progress { height: 8px; background: #bfd9ed; border-radius: 8px; flex: 1; overflow: hidden }
+.progress i { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width .2s }
+.stats { color: #42617a; line-height: 1.2; margin-top: 9px; font-size: 13px }
+.stats b { color: var(--ink); font-size: 14px; margin-left: 3px; font-variant-numeric: tabular-nums }
+.stats span + span { border-left: 1px solid #a8c5da; padding-left: 15px; margin-left: 15px }
+#listMenu { position: absolute; top: 20px; right: 21px }
+#listMenu summary { border-radius: 50%; background: #ffffffeb; min-height: 38px; width: 38px; box-shadow: 0 2px 8px #1b4b7512 }
+#listMenu summary:hover { background: white }
+#listMenu .icon { width: 21px }
+.workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 25px }
+aside, .library, .checklist { display: grid; min-width: 0; gap: 16px }
+.card, .library, .group { border: 1px solid var(--line); background: white; border-radius: var(--round); box-shadow: 0 2px 4px #1f375005 }
+.library { padding: 17px 12px 12px }
+.library-section { min-width: 0 }
+.library-section + .library-section { border-top: 1px solid var(--line); padding-top: 15px }
+.trip-tab-label { font-size: 12px; margin: 0 12px 10px; color: var(--muted); font-weight: 650; letter-spacing: 1.2px }
+.tab-list { display: grid; gap: 4px; position: relative }
+.trip-tab { text-align: left; justify-content: flex-start; padding: 11px 12px; min-height: 45px; width: 100%; color: #354d65; gap: 12px; font-weight: 500; font-size: 15px }
+.trip-tab:hover { background: var(--soft) }
+.tab-name { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.trip-tab > .icon { color: #70849a; width: 20px; height: 20px }
+.trip-tab.active { color: #105bad; background: var(--ice); font-weight: 700 }
+.trip-tab.active .icon { color: currentColor }
+.trip-tab.active .icon:last-child { width: 16px; stroke-width: 2.4 }
+.trip-tab small { font-size: 12px; font-variant-numeric: tabular-nums }
+.setup { padding: 17px 19px; gap: 7px; display: block; text-align: left }
+.setup-title, .travel-rules summary { width: 100%; font-size: 14px; font-weight: 650; gap: 10px }
+.setup-title .pen, .travel-rules .arrow { margin-left: auto; width: 16px; color: #637c96 }
+#setupSummary { display: block; text-wrap: balance; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 7px; line-height: 1.7 }
+.travel-rules summary { padding: 16px 19px; display: flex }
+.travel-rules div { padding: 0 19px 15px; font-size: 13px; line-height: 1.7; color: var(--muted) }
+.travel-rules p + p { margin-top: 8px }
+.toolbar { gap: 12px; justify-content: space-between; margin-bottom: 14px; min-width: 0 }
+.filters { padding: 4px; background: #e6edf3; border-radius: 12px; margin-right: auto }
+.filter { font-weight: 500; height: 35px; color: var(--muted); padding: 0 18px; white-space: nowrap; border-radius: 8px }
+.filter.active { background: white; color: var(--ink); box-shadow: 0 1px 5px #183b5919; font-weight: 650 }
+.search-wrap { background: white; border: 1px solid #d6e1eb; min-width: 0; padding: 0 13px; gap: 9px; height: 43px; border-radius: 10px; width: min(32%, 260px); color: #6b8196 }
+.search-wrap:focus-within { outline: 2px solid var(--blue) }
+.search-wrap .icon { width: 17px }
+.search-wrap input { width: 100%; min-width: 0; border: none; outline: none; color: var(--ink); font-size: 14px; background: transparent; padding: 0 }
+.search-wrap input::placeholder { color: #748699 }
+.optional-toggle { cursor: pointer; justify-content: flex-start; gap: 8px; font-size: 13px; color: #415d76; margin: 0 0 14px; padding: 4px 2px; width: max-content }
+.optional-toggle .icon { width: 17px }
+.optional-toggle input { margin: 0 0 0 1px; appearance: none; width: 35px; height: 21px; background: #a5b7c8; cursor: pointer; border-radius: 22px; padding: 3px }
+.optional-toggle input:checked { background: var(--blue) }
+.optional-toggle input:before { content: ''; display: block; background: white; width: 15px; height: 15px; border-radius: 50%; transition: transform .15s }
+.optional-toggle input:checked:before { transform: translateX(14px) }
+.notice { padding: 13px 16px; border-radius: 12px; margin-bottom: 15px; background: #fff0da; color: #77441d; font-size: 14px; display: flex; gap: 9px; line-height: 1.6 }
+.group-head { min-height: 57px; gap: 10px; padding: 5px 16px 5px 22px; border-bottom: 1px solid var(--line) }
+.group-head h3 { font-size: 17px; font-weight: 700; overflow-wrap: anywhere }
+.group-head > .icon { width: 22px; height: 22px; color: #1f6bb7 }
+.group-head > span { font-size: 13px; color: #5c738c; font-variant-numeric: tabular-nums; white-space: nowrap }
+.group-head button, .item-edit { color: #657f96; margin-left: auto; min-height: 40px; width: 40px; flex: none }
+.group-head button:hover, .item-edit:hover { background: var(--ice); color: var(--blue) }
+.item { padding: 0 16px 0 22px; min-height: 62px }
+.item + .item { border-top: 1px solid #edf1f5 }
+.item label { min-width: 0; flex: 1; cursor: pointer; align-self: stretch; gap: 15px; padding: 12px 0 }
+.item input { appearance: none; cursor: pointer; width: 23px; height: 23px; flex: none; margin: 0; border: 1.7px solid #a4b7ca; border-radius: 7px; display: grid; place-items: center }
+.item label:hover input { border-color: var(--blue) }
+.item input:checked { background: var(--green); border-color: var(--green) }
+.item input:checked:after { content: ''; width: 10px; height: 5px; border-left: 2px solid white; border-bottom: 2px solid white; transform: translateY(-1.5px) rotate(-45deg) }
+.item-main { min-width: 0; overflow-wrap: anywhere }
+.item-name { font-size: 15px; font-weight: 550 }
+.done .item-name { color: #657c8f; text-decoration: line-through }
+.item-note { font-size: 13px; margin-top: 3px; color: var(--muted) }
+.item-edit .icon { width: 17px; height: 17px; stroke-width: 1.7 }
+.tag, .must { display: inline-block; border-radius: 5px; margin-left: 9px; font-size: 11px; font-weight: 550; vertical-align: 1px; padding: 1px 6px }
+.must { color: #ac481c; background: #fff0e5 }
+.tag { color: var(--blue); background: var(--ice) }
+.empty { text-align: center; padding: 40px; color: var(--muted) }
+.toast { position: fixed; z-index: 10; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); opacity: 0; transform: translate(-50%, 8px); border-radius: 12px; background: #142f4b; color: white; padding: 12px 18px; transition: opacity .18s, transform .18s; pointer-events: none; width: max-content; max-width: 90vw; font-size: 14px; box-shadow: 0 5px 25px #14304e22 }
+.toast.show { opacity: 1; transform: translate(-50%, 0) }
+.modal-backdrop { position: fixed; z-index: 5; inset: 0; padding: 16px; display: grid; place-items: center; background: #102b4b66; backdrop-filter: blur(4px) }
+.modal { width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: white; border-radius: 21px; padding: 25px; box-shadow: 0 12px 50px #09243e24; min-width: 0 }
+.modal h3 { font-size: 21px; margin-bottom: 12px }
+.modal label { color: #435b73; display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 550 }
+.modal input:not([type=checkbox]), .modal select, .modal textarea { font-size: 16px; padding: 10px 12px; width: 100%; background: white; border: 1px solid #cdd9e4 }
+.modal textarea { min-height: 75px; resize: vertical; display: block }
+.modal .check-line { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; cursor: pointer; min-height: 28px }
+.check-line input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue) }
+.modal-actions { justify-content: flex-end; gap: 10px; margin-top: 24px }
+.modal-actions .text-btn { margin-right: auto; padding: 10px }
+.form-note { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
+@media (max-width: 1070px) {
+  .hero-card { background-size: auto 100%; background-position: right center; min-height: 213px; padding: 24px 28px }
+  .hero-content { width: 47% }
+  .workspace { grid-template-columns: 224px minmax(0, 1fr); gap: 22px }
+  .filter { padding: 0 14px }
+  .search-wrap { flex: 1; padding: 0 10px; gap: 6px }
+}
+@media (max-width: 925px) {
+  .hero-card { background-size: auto 100%; background-position: right -34px center }
+  .hero-content { width: 45% }
+  .workspace { grid-template-columns: 202px minmax(0, 1fr); gap: 16px }
+  .toolbar { gap: 8px }
+  .filter { padding: 0 11px }
+  .secondary-btn { padding: 0 11px }
+}
+@media (max-width: 800px) {
+  .wrap { width: calc(100% - 32px) }
+  .header-inner { height: 67px }
+  main { padding-top: 16px }
+  .hero-card { background-size: auto 100%; background-position: right -52px center; min-height: 194px; padding: 19px 22px }
+  .hero-content { width: 55% }
+  .workspace { display: flex; flex-direction: column; gap: 16px; align-items: stretch; margin-top: 15px }
+  aside { grid-template-columns: 1fr 1fr; gap: 10px; align-items: start }
+  .library { grid-column: 1 / -1; background: none; box-shadow: none; border: none; padding: 0; gap: 10px }
+  .library-section + .library-section { padding: 0; border: none }
+  .trip-tab-label { margin: 0 0 6px 2px; font-size: 12px }
+  .tab-list { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 1px 0 }
+  .trip-tab { width: auto; max-width: 90%; flex: none; padding: 8px 10px; min-height: 42px; gap: 6px; background: white; font-size: 14px; border: 1px solid var(--line); scroll-snap-align: start }
+  .trip-tab:focus-visible { outline-offset: -3px }
+  .trip-tab > .icon { width: 17px; height: 17px }
+  .trip-tab.active { border-color: #98c5fa }
+  .trip-tab.active .icon:last-child { display: none }
+  .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .setup, .travel-rules { border-radius: 13px }
+  .setup { padding: 13px 15px }
+  .travel-rules:not([open]) { align-self: stretch }
+  .travel-rules:not([open]) summary { height: 100% }
+  .setup-title, .travel-rules summary { gap: 7px }
+  #setupSummary { margin-top: 3px; font-size: 12px }
+  .travel-rules summary { min-height: 73px; padding: 10px 15px }
+  .toolbar { gap: 12px }
+  .filter { padding: 0 16px }
+  .secondary-btn { padding: 0 14px }
+  .optional-toggle { margin: -3px 0 12px }
+}
+@media (max-width: 660px) {
+  .hero-card { background-size: auto 100%; background-position: right -83px center; padding: 18px; border-radius: 18px; min-height: 168px }
+  .hero-card:before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #e5f3fb 5%, #e5f3fbd9 33%, transparent 62%); border-radius: inherit }
+  .hero-content { position: relative; width: 55% }
+  .hero-card.custom { background-position: calc(100% + 60px) center }
+  .hero-card.custom:before { background: linear-gradient(90deg, #e5f3fb 0 33%, transparent 74%) }
+  h2 { font-size: 25px; margin: 6px 0 }
+  #tripDescription { display: none }
+  .hero-card.custom #tripDescription { display: block; font-size: 12px; max-height: 4.5em; overflow: auto }
+  .stats span + span { padding-left: 8px; margin-left: 8px }
+  .progress-row { margin-top: 18px; gap: 9px }
+  .progress { max-width: 140px; height: 6px }
+  #progressText { font-size: 22px }
+  .toolbar { display: grid; grid-template-columns: 1fr auto; gap: 10px }
+  .filters { grid-column: 1; width: 100% }
+  .filter { flex: 1; padding: 0 8px }
+  .add-all-btn { grid-column: 2; grid-row: 1 }
+  .search-wrap { width: 100%; grid-column: 1 / -1; height: 40px; gap: 9px }
+  .search-wrap input { font-size: 16px }
+  .search-wrap input::placeholder { font-size: 14px }
+  .group-head { padding: 5px 9px 5px 15px; min-height: 52px; gap: 8px }
+  .group-head h3 { font-size: 16px }
+  .item { padding: 0 8px 0 16px }
+  .item label { gap: 12px }
+  .item input { width: 22px; height: 22px }
+  .item-edit { width: 42px; height: 44px }
+  .checklist { gap: 12px }
+  .tag, .must { margin-left: 6px }
+  #listMenu { top: 13px; right: 12px }
+  #listMenu summary { width: 34px; min-height: 34px }
+}
+@media (max-width: 520px) {
+  .wrap { width: calc(100% - 26px) }
+  .brand { gap: 8px }
+  .brand img { width: 35px; height: 35px }
+  .brand span { font-size: 9px; letter-spacing: 2px }
+  h1 { font-size: 16px; letter-spacing: 0 }
+  nav { gap: 14px }
+  nav .primary-btn { min-height: 38px; padding: 0 12px; font-size: 13px; gap: 4px }
+  #backupMenu summary { font-size: 13px; gap: 4px }
+  #backupMenu .arrow { display: none }
+  #backupMenu .icon, nav .primary-btn .icon { width: 16px }
+  #backupMenu .menu { right: -46px }
+  main { padding-top: 13px }
+  .hero-card { min-height: 163px; background-position: calc(75% + 38px) center; padding: 18px 15px; background-color: #e5f3fb }
+  .hero-content { width: 61% }
+  .hero-card.custom { background-position: calc(65% + 14px) center }
+  .stats, .stats b { font-size: 12px }
+  .stats b { margin: 0 }
+  .stats span + span { border: 0; padding: 0; margin-left: 10px }
+  .eyebrow { font-size: 12px }
+  h2 { font-size: 23px }
+  .progress { max-width: 111px }
+  .progress-row { margin-top: 22px }
+  .travel-rules summary, .setup-title { font-size: 13px; gap: 6px }
+  .setup { padding: 11px 12px }
+  .travel-rules summary { min-height: 65px; padding: 10px 12px }
+  #setupSummary { font-size: 11px }
+  .travel-rules[open] { grid-column: 1 / -1 }
+  .setup:has(+ .travel-rules[open]) { grid-column: 1 / -1 }
+  .travel-rules[open] summary { min-height: 50px }
+  .travel-rules div { padding: 0 12px 13px }
+  .optional-toggle { min-height: 35px; margin: -8px 0 8px }
+  .modal { padding: 20px }
+}
+@media (max-width: 372px) {
+  .wrap { width: calc(100% - 20px) }
+  .hero-card { padding: 14px 12px; min-height: 146px }
+  .hero-content { width: 66% }
+  h2 { font-size: 21px }
+  nav { gap: 11px }
+  #backupMenu summary .icon { display: none }
+  nav .primary-btn { padding: 0 8px }
+  .stats, .stats b { font-size: 11px }
+  .stats span + span { margin-left: 6px }
+  .setup-title .pen, .travel-rules .arrow { display: none }
+  .item-note { font-size: 12px }
+  .filter { padding: 0 5px }
+  .secondary-btn { padding: 0 9px }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
