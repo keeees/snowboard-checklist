@@ -397,6 +397,7 @@ function renderTabs() {
       if (trip.kind === 'trip') {
         const items = visibleBase(trip)
         const count = items.filter(item => item.checked).length
+        button.removeAttribute('aria-label')
         button.append(el('small', { text: count + '/' + items.length }))
       } else if (selected) button.append(icon('check'))
       button.addEventListener('click', () => selectTrip(trip.id))

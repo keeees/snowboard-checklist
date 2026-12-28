@@ -4,6 +4,7 @@ import html from '../docs/index.html?raw'
 const find = selector => document.querySelector(selector)
 const click = selector => find(selector).click()
 const titles = () => [...document.querySelectorAll('.tab-name')].map(button => button.textContent)
+const tripTab = name => [...document.querySelectorAll('.trip-tab')].find(tab => tab.querySelector('.tab-name').textContent === name)
 
 async function openPage() {
   document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML
@@ -112,10 +113,10 @@ test('archives a trip into its own group and restores it after reload', async ()
   expect([...document.querySelectorAll('.trip-tab-label')].map(label => label.textContent)).toContain('已归档')
   expect(JSON.parse(localStorage.getItem(localStorage.key(0))).trips.find(trip => trip.name === '待归档行程').archived).toBe(true)
 
-  click('button[aria-label="待归档行程"]')
+  tripTab('待归档行程').click()
   expect(find('#archiveTripBtn').textContent).toBe('恢复归档')
   await openPage()
-  click('button[aria-label="待归档行程"]')
+  tripTab('待归档行程').click()
   expect(find('#tripTitle').textContent).toBe('待归档行程')
   expect(find('#archiveTripBtn').textContent).toBe('恢复归档')
 
@@ -403,8 +404,8 @@ test('two independent trips and a copy retain their own progress with optional a
   createTrip('第二趟')
   await openPage()
   expect(find('#packedCount').textContent).toBe('0')
-  expect(find('button[aria-label="第一趟"] small').textContent).toBe('1/29')
-  expect(find('button[aria-label="第一趟（副本）"] small').textContent).toBe('2/22')
+  expect(tripTab('第一趟').querySelector('small').textContent).toBe('1/29')
+  expect(tripTab('第一趟（副本）').querySelector('small').textContent).toBe('2/22')
 })
 
 test('unsupported backup version is rejected without calling confirm or altering saved trips', async () => {

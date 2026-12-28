@@ -110,14 +110,14 @@ test('模板、固定器设置与独立行程在归档、下载和恢复后保�
   await clickListMenuItem(page, 'archiveTripBtn')
   await expect(page.getByText('已归档', { exact: true }).first()).toBeVisible()
 
-  await page.getByRole('button', { name: '第三次出发', exact: true }).click()
+  await page.getByRole('button', { name: /^第三次出发 1[/]23$/ }).click()
   await expect(page.locator('#listKind')).toHaveText('已归档')
 
   await clickListMenuItem(page, 'archiveTripBtn')
   await expect(page.locator('#listKind')).toHaveText('我的行程')
   await expect(page.getByLabel('勾选 备用绑带')).toBeChecked()
 
-  await page.getByRole('button', { name: '崇礼周末', exact: true }).click()
+  await page.getByRole('button', { name: /^崇礼周末 1[/]23$/ }).click()
   await expect(page.getByLabel('勾选 备用绑带')).not.toBeChecked()
 
   await page.locator('#backupMenu summary').click()
@@ -136,7 +136,7 @@ test('模板、固定器设置与独立行程在归档、下载和恢复后保�
 
   page.once('dialog', (dialog) => dialog.accept())
   await clickListMenuItem(page, 'deleteTripBtn')
-  await expect(page.getByRole('button', { name: '崇礼周末', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^崇礼周末/ })).toHaveCount(0)
 
   await page.locator('#backupMenu summary').click()
   const [fileChooser] = await Promise.all([
