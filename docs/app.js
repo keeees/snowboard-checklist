@@ -214,6 +214,7 @@ function closeModal() {
 }
 
 function modalA11y(backdrop, modal, firstInput, previousFocus) {
+  if (undoAction) hideToast()
   modal.setAttribute('role', 'dialog')
   modal.setAttribute('aria-modal', 'true')
   modal.setAttribute('aria-labelledby', 'modalTitle')

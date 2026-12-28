@@ -51,6 +51,23 @@ test('重置与删除装备后可撤销', async ({ page }) => {
   await expect(page.getByLabel('勾选 单板雪板')).toBeVisible()
 })
 
+test('打开编辑窗后旧撤销不会切换正在编辑的行程', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: '新建行程' }).click()
+  await page.getByLabel('行程名称').fill('临时行程')
+  await saveModal(page)
+  page.once('dialog', dialog => dialog.accept())
+  await clickListMenuItem(page, 'deleteTripBtn')
+  await expect(page.getByRole('button', { name: '撤销' })).toBeVisible()
+  await page.getByLabel('编辑 单板固定器').click()
+  await expect(page.locator('#toast button')).toHaveCount(0)
+  await page.locator('#item-name').fill('备用固定器')
+  await saveModal(page)
+  await page.reload()
+  await expect(page.locator('#tripTitle')).toHaveText('多日道内滑雪')
+  await expect(page.getByLabel('勾选 备用固定器')).toBeVisible()
+})
+
 test('损坏本地内容进入只读并支持下载原始数据', async ({ page }, testInfo) => {
   await page.goto('./')
   await page.evaluate(() => localStorage.setItem('snowboard-checklist:v1', '{broken-json'))
