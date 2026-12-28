@@ -314,8 +314,8 @@ input[type=checkbox]:not([role=switch]):checked::before { content: ''; border: s
   .header-inner h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .sport-switch { margin: 0 }
   .sport-switch button { padding-inline: 13px }
-  .overview { min-height: calc(100svh - 220px - env(safe-area-inset-top)); align-content: start }
-  #guidePrompt:not([hidden]) ~ .workspace .overview { min-height: calc(100svh - 245px - env(safe-area-inset-top)) }
+  .overview:has(.slab:nth-child(4)) { min-height: calc(100svh - 172px - env(safe-area-inset-top)); align-content: start }
+  #guidePrompt:not([hidden]) ~ .workspace .overview:has(.slab:nth-child(4)) { min-height: calc(100svh - 232px - env(safe-area-inset-top)) }
   #backupMenu summary span { display: none }
   #backupMenu .menu { right: -98px }
   #tripTitle { font: var(--title); letter-spacing: var(--title-tracking) }
