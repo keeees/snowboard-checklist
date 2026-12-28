@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+        env:
+          HOME: /root
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
