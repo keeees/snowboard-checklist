@@ -93,6 +93,28 @@ test('损坏本地内容进入只读并支持下载原始数据', async ({ page 
   await expect(page.getByLabel('勾选 单板雪板')).not.toBeChecked()
 })
 
+test('更新离线版本后，只有当前构建接管时才显示就绪', async ({ page, context }) => {
+  await page.goto('./?sport=ski')
+  await expect(page.locator('#offlineStatus')).toHaveText('离线清单已就绪')
+  await page.getByLabel('勾选 雪板 / 固定器', { exact: true }).check()
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('./sw.js?previous-build')
+  })
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith('?previous-build'))
+  await page.reload()
+  await expect(page.locator('#offlineStatus')).toHaveText('离线清单已就绪')
+  const { controller, version, keys } = await page.evaluate(async () => ({
+    controller: new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('app'),
+    version: document.querySelector('meta[name="offline-version"]').content,
+    keys: await caches.keys()
+  }))
+  expect(controller).toBe(version)
+  expect(keys).toContain('snowpack:' + new URL('./', page.url()).href + ':' + version)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByLabel('勾选 雪板 / 固定器', { exact: true })).toBeChecked()
+})
+
 test('Service Worker 断网刷新可勾选并恢复在线', async ({ page, context }) => {
   await page.goto('./')
   await expect(page.locator('#offlineStatus')).toHaveText('离线清单已就绪')

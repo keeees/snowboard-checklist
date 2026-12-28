@@ -1352,15 +1352,25 @@ updateNetworkStatus()
 
 if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
   const status = document.querySelector('#offlineStatus')
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => {
-      status.hidden = false
-      status.textContent = '离线清单已就绪'
+  const worker = new URL('./sw.js', location.href)
+  worker.searchParams.set('app', document.querySelector('meta[name="offline-version"]').content)
+  const service = navigator.serviceWorker
+  const update = () => {
+    status.textContent = service.controller?.scriptURL === worker.href ? '离线清单已就绪' : '正在更新离线清单…'
+  }
+  status.hidden = false
+  update()
+  service.addEventListener('controllerchange', update)
+  service.register(worker.href, { updateViaCache: 'none' }).then(registration => {
+    update()
+    const installing = registration.installing
+    installing?.addEventListener('statechange', () => {
+      if (installing.state === 'redundant' && service.controller?.scriptURL !== worker.href) {
+        status.textContent = '离线更新未完成，请联网后重新加载。'
+      }
     })
-    .catch(error => {
-      console.warn('离线资源注册失败', error)
-      status.hidden = false
-      status.textContent = '离线资源暂不可用，请联网后重新加载。'
-    })
+  }).catch(error => {
+    console.warn('离线资源注册失败', error)
+    if (service.controller?.scriptURL !== worker.href) status.textContent = '离线资源暂不可用，请联网后重新加载。'
+  })
 }
