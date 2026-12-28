@@ -30,6 +30,7 @@ let storageBlocked = false
 let state = loadState()
 let currentFilter = 'all'
 let query = ''
+const toast = document.querySelector('#toast')
 let toastTimer
 let undoAction = null
 let modalCleanup = null
@@ -620,23 +621,16 @@ function itemNode(item, byBag) {
 function hideToast() {
   clearTimeout(toastTimer)
   undoAction = null
-  const toast = document.querySelector('#toast')
-  if (toast) {
-    toast.hidden = true
-    toast.classList.remove('show')
-    toast.replaceChildren()
-  }
+  toast.hidden = true
+  toast.replaceChildren()
 }
 
 function showToast(message, undo = null) {
-  const toast = document.querySelector('#toast')
-  if (!toast) return
   hideToast()
   toast.textContent = message
   undoAction = undo
   if (undo) toast.append(el('button', { type: 'button', text: '撤销', onclick: undo }))
   toast.hidden = false
-  toast.classList.add('show')
   toastTimer = setTimeout(hideToast, undo ? 9000 : 3000)
 }
 

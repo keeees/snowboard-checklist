@@ -48,6 +48,24 @@ async function loadTrips(count) {
   return key
 }
 
+test('a timer from the previous page cannot clear a new storage failure message', async () => {
+  vi.useFakeTimers()
+  try {
+    createTrip('第一次打开')
+    vi.advanceTimersByTime(2900)
+    await openPage()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('full', 'QuotaExceededError') })
+    createTrip('刷新后')
+    expect(find('#toast').textContent).toContain('保存失败')
+    vi.advanceTimersByTime(100)
+    expect(find('#toast').textContent).toContain('保存失败')
+    vi.advanceTimersByTime(2900)
+    expect(find('#toast').hidden).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('a failed write keeps the draft open, preserves the active checklist and allows retry', async () => {
   const start = titles()
   vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
