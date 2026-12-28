@@ -408,6 +408,25 @@ test('legacy multi keeps its avalanche toggle and checked items across upgrades'
   expect(find('#packedCount').textContent).toBe('1')
 })
 
+test.each([
+  [false, true],
+  [true, false]
+])('v1.3 multi with optionalBackcountry=%s restores the switch without losing a deliberate choice', async (optionalBackcountry, enabled) => {
+  const trip = {
+    id: 'multi', name: '远途多日滑雪', kind: 'trip', preset: false, optionalBackcountry, backcountry: false,
+    items: [{ id: 'beacon', name: '雪崩信标', category: '雪崩装备', checked: true, essential: true }]
+  }
+  localStorage.setItem('snowboard-checklist:v1', JSON.stringify({ activeId: 'multi', trips: [trip] }))
+  await openPage()
+  expect(find('#backcountryToggle').hidden).toBe(false)
+  expect(find('#backcountryInput').checked).toBe(enabled)
+  expect(find('#packedCount').textContent).toBe(enabled ? '1' : '0')
+  click('#backcountryInput')
+  await openPage()
+  expect(find('#backcountryInput').checked).toBe(!enabled)
+  expect(find('#packedCount').textContent).toBe(enabled ? '0' : '1')
+})
+
 test('v1.3 backups infer a bag without losing checked items and reject invalid new bag values', async () => {
   const consent = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const item = { id: 'board', name: '雪板', category: '单板装备', checked: true }

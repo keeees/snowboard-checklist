@@ -61,6 +61,7 @@ function normalizeSetup(setup) {
 function normalizeTrip(raw) {
   if (!raw || !isString(raw.id) || !isString(raw.name) || !Array.isArray(raw.items) || raw.items.length > MAX_ITEMS_PER_TRIP) throw Error('trip')
   const preset = presetsById.get(raw.id)
+  const legacyMulti = raw.id === 'multi'
   if (raw.kind !== undefined && !TRIP_KINDS.has(raw.kind)) throw Error('kind')
   const kind = preset ? 'preset' : (raw.kind === 'template' || raw.template === true ? 'template' : 'trip')
   for (const key of ['description', 'safety']) if (typeof raw[key] !== 'undefined' && !isOptionalString(raw[key])) throw Error(key)
@@ -82,8 +83,8 @@ function normalizeTrip(raw) {
     archived: kind === 'trip' && raw.archived === true,
     icon: preset?.icon,
     setup: normalizeSetup(raw.setup),
-    backcountry: raw.id === 'sb-powder' || raw.id === 'powder' || (raw.backcountry ?? raw.id === 'multi'),
-    optionalBackcountry: preset ? preset.optionalBackcountry : (raw.optionalBackcountry ?? raw.id === 'multi'),
+    backcountry: raw.id === 'sb-powder' || raw.id === 'powder' || (legacyMulti && raw.optionalBackcountry === false) || (raw.backcountry ?? legacyMulti),
+    optionalBackcountry: preset ? preset.optionalBackcountry : legacyMulti || raw.optionalBackcountry === true,
     items
   }
 }
