@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const baseURL = 'http://127.0.0.1:4178/snowboard-checklist/'
+const port = process.env.SNOWPACK_WATCH ? 4179 : 4178
+const baseURL = 'http://127.0.0.1:' + port + '/snowboard-checklist/'
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,7 +16,7 @@ export default defineConfig({
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } }
   ],
   webServer: {
-    command: 'vite preview --base=/snowboard-checklist/ --host 127.0.0.1 --port 4178 --strictPort',
+    command: 'vite preview --base=/snowboard-checklist/ --host 127.0.0.1 --strictPort --port ' + port,
     url: baseURL
   }
 })

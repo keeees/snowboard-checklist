@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite docs",
+    "dev": "vite docs --config scripts/dev.js",
     "build": "tsc --noEmit && vite build docs --base=./ --outDir ../dist --emptyOutDir && node scripts/build-offline.mjs",
     "test": "vitest run tests/ --environment jsdom",
     "test:e2e": "npm run build && playwright test",

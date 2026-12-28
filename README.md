@@ -33,6 +33,8 @@ npm run test:e2e  # 类型检查、构建和 Playwright
 npm run check     # 以上全部
 ```
 
-Playwright 在本机 4178 端口按 GitHub Pages 的子路径测试生产构建。本地 macOS 使用 Chromium 与手机尺寸的 WebKit，Linux 额外运行 Firefox。每个测试使用独立的浏览器上下文。失败时查看 `test-results/` 中的截图和 trace。
+运行 `npm run dev` 时，保存网页、测试或构建脚本会触发完整检查。连续保存会合并执行，测试期间有修改会再跑一次。自动检查使用 4179 端口，提交前和手动检查使用 4178 端口。
+
+Playwright 按 GitHub Pages 的子路径测试生产构建。本地 macOS 使用 Chromium 与手机尺寸的 WebKit，Linux 额外运行 Firefox。每个测试使用独立的浏览器上下文。失败时查看 `test-results/` 中的截图和 trace。
 
 GitHub Actions 在每次推送和拉取请求时重新安装依赖并运行全部检查。只有 main 分支通过后才将同一份 `dist/` 发布到 GitHub Pages。离线缓存由生产构建生成，随页面和静态资源版本更新，开发服务器不会注册离线缓存。
