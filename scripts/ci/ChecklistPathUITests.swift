@@ -105,7 +105,19 @@ final class ChecklistPathUITests: XCTestCase {
         field.tap()
         field.typeText(addedItem)
         snap("05-add-item-filled")
-        app.buttons["保存"].firstMatch.tap()
+        // The keyboard covers the sheet's 保存 button; submit from the keyboard's return key, then fall back to 保存.
+        let returnKey = app.keyboards.buttons.matching(NSPredicate(format: "label IN %@", ["Return", "return", "换行", "完成", "Done", "go", "Go"])).firstMatch
+        if returnKey.exists {
+            returnKey.tap()
+        } else {
+            field.typeText("\n")
+        }
+        sleep(1)
+        let save = app.buttons["保存"].firstMatch
+        if save.exists && save.isHittable {
+            save.tap()
+        }
+        snap("05b-add-item-submitted")
         let added = element(labeled: "勾选 " + addedItem)
         XCTAssertTrue(added.waitForExistence(timeout: 10), "Added item did not appear")
         scrollTo(added)
