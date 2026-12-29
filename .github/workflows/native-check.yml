@@ -121,9 +121,7 @@ jobs:
             mkdir -p android-screenshots
             node --version
             node scripts/ci/android-drive.mjs
-            if [ ! -s android-screenshots/logcat.txt ]; then
-              timeout 30 adb logcat -d > android-screenshots/logcat.txt 2>/dev/null || true
-            fi
+            timeout 30 adb logcat -d > android-screenshots/logcat.txt || true
       - name: Collect logcat
         if: always()
         run: |
