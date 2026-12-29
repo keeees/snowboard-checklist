@@ -1,0 +1,246 @@
+{
+  "note": "Fixed photo set. Files are named neutrally (photo-NN.png) so the mock provider, which only matches file-name tokens, gets no hint from the name. Labels are the expected checklist item.",
+  "preset": "ski-xinjiang",
+  "images": [
+    {
+      "file": "photo-01.png",
+      "itemId": "ski-xinjiang-6",
+      "label": "头盔"
+    },
+    {
+      "file": "photo-02.png",
+      "itemId": "ski-xinjiang-7",
+      "label": "雪镜"
+    },
+    {
+      "file": "photo-03.png",
+      "itemId": "ski-xinjiang-4",
+      "label": "雪板"
+    },
+    {
+      "file": "photo-04.png",
+      "itemId": "ski-xinjiang-5",
+      "label": "雪鞋"
+    },
+    {
+      "file": "photo-05.png",
+      "itemId": "ski-xinjiang-17",
+      "label": "防水滑雪手套"
+    },
+    {
+      "file": "photo-06.png",
+      "itemId": "ski-xinjiang-22",
+      "label": "滑雪袜"
+    },
+    {
+      "file": "photo-07.png",
+      "itemId": "ski-xinjiang-0",
+      "label": "雪崩信标"
+    },
+    {
+      "file": "photo-08.png",
+      "itemId": "ski-xinjiang-40",
+      "label": "充电宝"
+    },
+    {
+      "file": "photo-09.png",
+      "itemId": "ski-xinjiang-41",
+      "label": "防晒霜"
+    },
+    {
+      "file": "photo-10.png",
+      "itemId": "ski-xinjiang-32",
+      "label": "急救包"
+    }
+  ],
+  "items": [
+    {
+      "id": "ski-xinjiang-0",
+      "name": "雪崩信标"
+    },
+    {
+      "id": "ski-xinjiang-1",
+      "name": "雪崩探杆"
+    },
+    {
+      "id": "ski-xinjiang-2",
+      "name": "雪崩铲"
+    },
+    {
+      "id": "ski-xinjiang-3",
+      "name": "雪崩气囊背包"
+    },
+    {
+      "id": "ski-xinjiang-4",
+      "name": "雪板"
+    },
+    {
+      "id": "ski-xinjiang-5",
+      "name": "雪鞋"
+    },
+    {
+      "id": "ski-xinjiang-6",
+      "name": "头盔"
+    },
+    {
+      "id": "ski-xinjiang-7",
+      "name": "雪镜"
+    },
+    {
+      "id": "ski-xinjiang-8",
+      "name": "雪杖（双板适用）"
+    },
+    {
+      "id": "ski-xinjiang-9",
+      "name": "雪板维修工具"
+    },
+    {
+      "id": "ski-xinjiang-10",
+      "name": "双板止滑带"
+    },
+    {
+      "id": "ski-xinjiang-11",
+      "name": "雪镜内近视蝴蝶镜片"
+    },
+    {
+      "id": "ski-xinjiang-12",
+      "name": "滑雪背包"
+    },
+    {
+      "id": "ski-xinjiang-13",
+      "name": "雪板锁"
+    },
+    {
+      "id": "ski-xinjiang-14",
+      "name": "雪蜡"
+    },
+    {
+      "id": "ski-xinjiang-15",
+      "name": "装雪鞋的大袋子"
+    },
+    {
+      "id": "ski-xinjiang-16",
+      "name": "双板雪鞋加热器"
+    },
+    {
+      "id": "ski-xinjiang-17",
+      "name": "防水滑雪手套"
+    },
+    {
+      "id": "ski-xinjiang-18",
+      "name": "防水滑雪外套"
+    },
+    {
+      "id": "ski-xinjiang-19",
+      "name": "防水滑雪裤"
+    },
+    {
+      "id": "ski-xinjiang-20",
+      "name": "排汗保暖内衣裤"
+    },
+    {
+      "id": "ski-xinjiang-21",
+      "name": "保暖中层"
+    },
+    {
+      "id": "ski-xinjiang-22",
+      "name": "滑雪袜"
+    },
+    {
+      "id": "ski-xinjiang-23",
+      "name": "护脸面罩或脖套"
+    },
+    {
+      "id": "ski-xinjiang-24",
+      "name": "备用手套"
+    },
+    {
+      "id": "ski-xinjiang-25",
+      "name": "薄滑雪手套内胆"
+    },
+    {
+      "id": "ski-xinjiang-26",
+      "name": "护甲"
+    },
+    {
+      "id": "ski-xinjiang-27",
+      "name": "小头巾"
+    },
+    {
+      "id": "ski-xinjiang-28",
+      "name": "滑雪头套"
+    },
+    {
+      "id": "ski-xinjiang-29",
+      "name": "小毛线帽"
+    },
+    {
+      "id": "ski-xinjiang-30",
+      "name": "睡裤"
+    },
+    {
+      "id": "ski-xinjiang-31",
+      "name": "速干内衣"
+    },
+    {
+      "id": "ski-xinjiang-32",
+      "name": "急救包"
+    },
+    {
+      "id": "ski-xinjiang-33",
+      "name": "备用电池"
+    },
+    {
+      "id": "ski-xinjiang-34",
+      "name": "小头灯"
+    },
+    {
+      "id": "ski-xinjiang-35",
+      "name": "对讲机"
+    },
+    {
+      "id": "ski-xinjiang-36",
+      "name": "应急保温毯"
+    },
+    {
+      "id": "ski-xinjiang-37",
+      "name": "饮水"
+    },
+    {
+      "id": "ski-xinjiang-38",
+      "name": "高能量食品"
+    },
+    {
+      "id": "ski-xinjiang-39",
+      "name": "手机及离线地图"
+    },
+    {
+      "id": "ski-xinjiang-40",
+      "name": "充电宝"
+    },
+    {
+      "id": "ski-xinjiang-41",
+      "name": "防晒霜"
+    },
+    {
+      "id": "ski-xinjiang-42",
+      "name": "润唇膏"
+    },
+    {
+      "id": "ski-xinjiang-43",
+      "name": "暖宝宝"
+    },
+    {
+      "id": "ski-xinjiang-44",
+      "name": "牙线"
+    },
+    {
+      "id": "ski-xinjiang-45",
+      "name": "身份证"
+    },
+    {
+      "id": "ski-xinjiang-46",
+      "name": "润肤露"
+    }
+  ]
+}

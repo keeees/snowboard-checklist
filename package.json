@@ -14,7 +14,8 @@
     "mobile:sync": "npm run sync --workspace apps/mobile",
     "test:e2e": "npm run build && playwright test",
     "check": "npm test && npm run test:e2e",
-    "hooks": "git config --local core.hooksPath .githooks"
+    "hooks": "git config --local core.hooksPath .githooks",
+    "metrics": "npm run build --silent && node scripts/metrics/run-all.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
