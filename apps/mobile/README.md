@@ -106,6 +106,7 @@ iOS 的 ATS 使用 `NSAllowsLocalNetworking` 与 localhost HTTP 例外，未全�
 - 本机默认 Node 22.23.0；用临时 npm `node@24`（24.24.0）运行 Capacitor CLI。最初 `cap add` 完成后，CLI 遥测尝试写 `~/Library/Preferences/capacitor` 被沙盒拒绝；设置 `CAP_TELEMETRY_DISABLED=1` 后同步成功。
 - iOS / Android `cap add` 均生成工程；`cap sync` 成功，含 Camera 9.0.2 插件。
 - `npm test` 95 项通过（原有 60 项加助手 / 代理 / UI 回归），`npm run build` 通过；同步后 `npm run check --workspace apps/mobile` 通过。新增 UI 测试使用 jsdom / mock 原生插件。
+- 最终本地提交的 pre-commit 完整执行 `npm run check`：95 项单元测试和 58 项 Chromium / mobile-webkit e2e 全部通过，未使用 `--no-verify`。
 - `AI_PROVIDER=mock npm run proxy` 实际进程在 127.0.0.1:8787 启动；`/health`、`/v1/interpret`、`/v1/vision` 手动 HTTP 冒烟均返回 200，后两者均返回头盔 / 雪镜对应的两个清单 ID。
 - e2e 在原生 macOS 沙盒中最初因 MachPort 权限无法启动；获准的本地提交正常运行 pre-commit 后，可执行 Chromium / mobile-webkit 真实浏览器测试。当前 macOS 共 58 项，Linux 含 Firefox 为 87 项。Playwright 会在 8788 端口启动真实的本机 mock 代理，含浏览器跨域集成用例。保留原有用例与断言；路由 mock 补齐 CORS 响应头，仅对需要拦截请求的用例禁用 Service Worker，避免 WebKit 由缓存接管请求而绕过路由模拟；离线用例继续验证真实 Service Worker。测试 PNG 也换成 CRC / 压缩数据有效的图片。天气「仅按天数」、助手窄屏 / 键盘 / axe 扫描及 trips 标题流程均在浏览器执行，未复现先前的 trips 偶发标题错误。另有 jsdom 覆盖助手初始化后的新建、模板、复制及重载标题；单次通过不能确定历史偶发错误的原因。
 - 未提供真实 OpenAI Key，因此真实模型的文字 / 视觉质量未验证。
