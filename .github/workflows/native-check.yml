@@ -59,3 +59,180 @@ jobs:
       - run: npm run mobile:build
       - run: npm run mobile:sync
       - run: npm run check --workspace apps/mobile
+
+  android-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run mobile:build
+      - run: npm run mobile:sync
+      - run: npm run check --workspace apps/mobile
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools" > /dev/null
+          sdkmanager --list_installed || true
+      - name: Build debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run checklist path on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mkdir -p android-screenshots
+            node --version
+            node scripts/ci/android-drive.mjs
+      - name: Collect logcat
+        if: always()
+        run: |
+          mkdir -p android-screenshots
+          adb logcat -d > android-screenshots/logcat.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-debug-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-emulator-screenshots
+          path: android-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+
+  ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run mobile:build
+      - run: npm run mobile:sync
+      - run: npm run check --workspace apps/mobile
+      - name: Show Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+      - name: Build for iOS Simulator
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee "$RUNNER_TEMP/xcodebuild.log" | tail -5
+      - name: Boot simulator, install and launch
+        run: |
+          mkdir -p ios-screenshots
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const data = JSON.parse(require("fs").readFileSync(0, "utf8"))
+            const devices = Object.entries(data.devices).filter(([runtime]) => runtime.includes("iOS")).flatMap(([, list]) => list)
+            const pick = devices.find(d => d.isAvailable && /^iPhone/.test(d.name)) || devices.find(d => d.isAvailable)
+            if (!pick) { console.error("no simulator"); process.exit(1) }
+            console.error("Using " + pick.name)
+            process.stdout.write(pick.udid)')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name 'App.app' -type d | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.snowpack.checklist
+          sleep 6
+          xcrun simctl io "$UDID" screenshot ios-screenshots/00-first-launch.png
+      - name: Add UI test target
+        run: |
+          gem list xcodeproj || sudo gem install xcodeproj --no-document
+          mkdir -p "$RUNNER_TEMP/uitests"
+          cp scripts/ci/ChecklistPathUITests.swift "$RUNNER_TEMP/uitests/"
+          ruby scripts/ci/add-ios-uitest.rb apps/mobile/ios/App/App.xcodeproj "$RUNNER_TEMP/uitests"
+      - name: Run checklist path UI test
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcrun simctl terminate "$UDID" com.snowpack.checklist || true
+          xcrun simctl uninstall "$UDID" com.snowpack.checklist || true
+          set +e
+          xcodebuild test -project App.xcodeproj -scheme ChecklistPathUITests \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/ChecklistPath.xcresult" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/xcodebuild-test.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "UI test exit status: $status"
+          exit $status
+      - name: Export screenshots and app bundle
+        if: always()
+        run: |
+          mkdir -p ios-screenshots ios-app
+          xcrun simctl io "$UDID" screenshot ios-screenshots/98-final-state.png || true
+          if [ -d "$RUNNER_TEMP/ChecklistPath.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ChecklistPath.xcresult" --output-path "$RUNNER_TEMP/attachments" || true
+            if [ -f "$RUNNER_TEMP/attachments/manifest.json" ]; then
+              node -e '
+                const fs = require("fs"), path = require("path")
+                const dir = process.argv[1]
+                const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"))
+                let n = 0
+                for (const test of manifest) for (const a of test.attachments || []) {
+                  const name = a.suggestedHumanReadableName || a.exportedFileName
+                  const ext = path.extname(a.exportedFileName) || ""
+                  const safe = name.replace(/_\d+_[0-9A-F-]{36}/i, "").replace(/[^\w.\-\u4e00-\u9fff]+/g, "-")
+                  fs.copyFileSync(path.join(dir, a.exportedFileName), path.join("ios-screenshots", safe.includes(".") ? safe : safe + ext))
+                  n++
+                }
+                console.log("exported " + n + " attachments")
+              ' "$RUNNER_TEMP/attachments"
+            fi
+          fi
+          cp "$RUNNER_TEMP/xcodebuild-test.log" ios-screenshots/xcodebuild-test.log 2>/dev/null || true
+          ls -la ios-screenshots
+          if [ -n "$APP" ] && [ -d "$APP" ]; then
+            ditto -c -k --keepParent "$APP" ios-app/ios-simulator-app.zip
+            ls -la ios-app
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulator-screenshots
+          path: ios-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulator-app
+          path: ios-app/
+          if-no-files-found: warn
+          retention-days: 14
