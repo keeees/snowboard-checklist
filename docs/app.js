@@ -1,5 +1,7 @@
 import { presetTrips as snowboardPresets, skiPresets, backcountryNotice } from './presets.js'
 import { bags, suggestedBag, packingStats } from './packing.js'
+import { mountAssistant } from './assistant.js'
+import { Capacitor } from '@capacitor/core'
 import { normalizePlan, tripDays, findPlaces, forecast, suggestGear } from './weather.js'
 
 const APP_VERSION = 'v1.5.0'
@@ -1358,7 +1360,7 @@ window.addEventListener('online', updateNetworkStatus)
 window.addEventListener('offline', updateNetworkStatus)
 updateNetworkStatus()
 
-if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env?.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   const status = document.querySelector('#offlineStatus')
   const worker = new URL('./sw.js', location.href)
   worker.searchParams.set('app', document.querySelector('meta[name="offline-version"]').content)
@@ -1382,3 +1384,38 @@ if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
     if (service.controller?.scriptURL !== worker.href) status.textContent = '离线资源暂不可用，请联网后重新加载。'
   })
 }
+
+// 语音与拍照助手：只通过这里读写当前清单，保存与撤销沿用现有逻辑。
+mountAssistant({
+  getTrip: () => active(),
+  getItems: () => visibleBase(),
+  snapshotBefore: () => cloneState(),
+  apply(changes, message) {
+    const next = cloneState()
+    const trip = next.trips.find(entry => entry.id === state.activeId)
+    for (const change of changes) {
+      const item = trip.items.find(entry => entry.id === change.id)
+      if (item) item.checked = change.checked === true
+    }
+    if (!commitWithUndo(next, message)) return false
+    render()
+    return true
+  },
+  restore(previous) {
+    if (!commitState(previous, '已撤销助手操作')) return false
+    resetListView()
+    render()
+    return true
+  },
+  addItem(name) {
+    const trip = active()
+    if (trip.items.length >= MAX_ITEMS_PER_TRIP) { showToast('装备数量已达上限'); return false }
+    const next = cloneState()
+    const target = next.trips.find(entry => entry.id === state.activeId)
+    const id = uniqueId('item', new Set(next.trips.flatMap(entry => entry.items.map(item => item.id))))
+    target.items.push({ id, category: '未分类', name, note: '', essential: false, rent: false, checked: false, bag: suggestedBag('未分类', name) })
+    if (!commitWithUndo(next, '装备已添加')) return false
+    render()
+    return true
+  }
+})

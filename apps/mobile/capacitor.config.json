@@ -1,0 +1,10 @@
+{
+  "appId": "com.snowpack.checklist",
+  "appName": "Snowpack",
+  "webDir": "../../dist",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https"
+  },
+  "android": { "allowMixedContent": true }
+}

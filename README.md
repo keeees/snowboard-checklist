@@ -27,6 +27,8 @@
 
 ## 运行和自动检查
 
+原生 iOS / Android App、语音与拍照助手、本机 AI 代理的安装、同步、测试与当前阻塞见 [apps/mobile/README.md](apps/mobile/README.md)。移动端工具链使用 Node 24+，与 Web 共用构建和 JSON 备份格式。
+
 使用 Node.js 22.13+ 或 24+。安装依赖后运行本地开发服务器。
 
 ```sh

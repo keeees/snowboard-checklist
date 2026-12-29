@@ -3,10 +3,15 @@
   "version": "1.5.0",
   "private": true,
   "type": "module",
+  "workspaces": ["apps/mobile"],
   "scripts": {
     "dev": "vite docs --config scripts/dev.js",
     "build": "tsc --noEmit && vite build docs --base=./ --outDir ../dist --emptyOutDir && node scripts/build-offline.mjs",
     "test": "vitest run tests/ --environment jsdom",
+    "proxy": "node --env-file-if-exists=.env apps/proxy/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "mobile:build": "npm run build --workspace apps/mobile",
+    "mobile:sync": "npm run sync --workspace apps/mobile",
     "test:e2e": "npm run build && playwright test",
     "check": "npm test && npm run test:e2e",
     "hooks": "git config --local core.hooksPath .githooks"

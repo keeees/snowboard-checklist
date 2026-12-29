@@ -15,8 +15,12 @@ export default defineConfig({
     ...(process.platform === 'darwin' ? [] : [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }]),
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } }
   ],
-  webServer: {
+  webServer: [{
     command: 'vite preview --base=/snowboard-checklist/ --host 127.0.0.1 --strictPort --port ' + port,
     url: baseURL
-  }
+  }, {
+    command: 'node apps/proxy/server.mjs',
+    env: { AI_PROVIDER: 'mock', PROXY_PORT: '8788' },
+    url: 'http://127.0.0.1:8788/health'
+  }]
 })
