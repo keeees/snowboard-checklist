@@ -92,8 +92,13 @@ jobs:
           fi
           echo "SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0" "platform-tools" > /dev/null
+          "$SDKMANAGER" --list | grep -E 'platforms;android-3[67]|build-tools;37' || true
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" > /dev/null
           "$SDKMANAGER" --list_installed || true
+          ls "$SDK/platforms"
+          if [ ! -e "$SDK/platforms/android-37" ] && [ -d "$SDK/platforms/android-37.0" ]; then
+            ln -s android-37.0 "$SDK/platforms/android-37"
+          fi
       - name: Build debug APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleDebug --no-daemon
