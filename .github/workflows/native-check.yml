@@ -196,7 +196,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl ui "$UDID" content_size medium
-          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl status_bar "$UDID" override --time "9:41"
           APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name 'App.app' -type d | head -1)
           echo "APP=$APP" >> "$GITHUB_ENV"
           xcrun simctl install "$UDID" "$APP"
