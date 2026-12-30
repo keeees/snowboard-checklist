@@ -281,7 +281,13 @@ function modalA11y(backdrop, modal, firstInput, previousFocus, onClose) {
   })
   document.addEventListener('keydown', onKey)
   document.querySelector('#modalRoot').append(backdrop)
-  requestAnimationFrame(() => firstInput?.focus({ preventScroll: true }))
+  requestAnimationFrame(() => {
+    if (!backdrop.isConnected) return
+    // Preserve focus if the user already moved to another field before this frame.
+    const active = document.activeElement
+    if (active !== firstInput && active !== modal && modal.contains(active)) return
+    firstInput?.focus({ preventScroll: true })
+  })
 }
 
 function resetListView() {
