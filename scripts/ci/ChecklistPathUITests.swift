@@ -207,9 +207,19 @@ final class ChecklistPathUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Add item form did not open")
         snap("04-add-item-form")
         field.tap()
-        field.typeText(addedItem)
+        // typeText can drop characters when the simulator keyboard language does not
+        // match the string, and Chinese input is intermittent. Paste the exact name,
+        // then still require that the field value is exactly that name.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "Keyboard did not appear before entering the item name")
+        UIPasteboard.general.string = addedItem
+        app.typeKey("v", modifierFlags: .command)
         let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 8), .completed, "Item name was not entered")
+        if XCTWaiter.wait(for: [filled], timeout: 8) != .completed {
+            snap("99-failure-item-name")
+            dumpHierarchy("hierarchy-item-name")
+            let observed = field.exists ? String(describing: field.value) : "<missing>"
+            XCTFail("Item name was not entered; observed value: \(observed)")
+        }
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "Keyboard did not appear")
         snap("05-add-item-filled")
         // Defect check: with the keyboard still up, 保存 must be visible and hittable, and the test taps it.
