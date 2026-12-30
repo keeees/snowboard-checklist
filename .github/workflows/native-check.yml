@@ -216,19 +216,7 @@ jobs:
           ruby scripts/ci/add-ios-uitest.rb apps/mobile/ios/App/App.xcodeproj "$RUNNER_TEMP/uitests"
       - name: Run checklist path UI test
         working-directory: apps/mobile/ios/App
-        run: |
-          xcrun simctl terminate "$UDID" com.snowpack.checklist || true
-          xcrun simctl uninstall "$UDID" com.snowpack.checklist || true
-          set +e
-          xcodebuild test -project App.xcodeproj -scheme ChecklistPathUITests \
-            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -resultBundlePath "$RUNNER_TEMP/ChecklistPath.xcresult" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tee "$RUNNER_TEMP/xcodebuild-test.log"
-          status=${PIPESTATUS[0]}
-          set -e
-          echo "UI test exit status: $status"
-          exit $status
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/run-ios-uitests.sh"
       - name: Export screenshots and app bundle
         if: always()
         run: |
@@ -255,6 +243,7 @@ jobs:
             fi
           fi
           cp "$RUNNER_TEMP/xcodebuild-test.log" ios-screenshots/xcodebuild-test.log 2>/dev/null || true
+          cp "$RUNNER_TEMP"/xcodebuild-device-error-*.log ios-screenshots/ 2>/dev/null || true
           ls -la ios-screenshots
           if [ -n "$APP" ] && [ -d "$APP" ]; then
             ditto -c -k --keepParent "$APP" ios-app/ios-simulator-app.zip
