@@ -1,9 +1,11 @@
 import SwiftUI
 import Capacitor
 import UIKit
+import WebKit
 
 final class SnowpackViewController: CAPBridgeViewController {
     private var keyboardScreenFrame: CGRect?
+    private var checkedInitialContent = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -34,6 +36,60 @@ final class SnowpackViewController: CAPBridgeViewController {
         scroll.layer.setNeedsDisplay()
         for layer in scroll.layer.sublayers ?? [] {
             layer.setNeedsDisplay()
+        }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !checkedInitialContent else { return }
+        checkedInitialContent = true
+        // A cold simulator can leave the first web view blank even after its page loads.
+        for delay in [2.0, 6.0, 12.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.redrawInitialContent()
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20.0) { [weak self] in
+            self?.checkInitialContent()
+        }
+    }
+
+    private func redrawInitialContent() {
+        guard let webView = webView, view.window != nil else { return }
+        refreshWebContent()
+        let configuration = WKSnapshotConfiguration()
+        configuration.afterScreenUpdates = true
+        webView.takeSnapshot(with: configuration) { _, _ in }
+    }
+
+    private func checkInitialContent() {
+        guard let webView = webView else { return }
+        var finished = false
+        let finish: (Bool) -> Void = { [weak self] ready in
+            guard !finished else { return }
+            finished = true
+            guard let self = self else { return }
+            if ready {
+                self.redrawInitialContent()
+            } else if let url = self.bridge?.config.appStartServerURL {
+                NSLog("Snowpack: initial checklist did not load; reloading the web view once")
+                self.webView?.load(URLRequest(url: url))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+                    self?.redrawInitialContent()
+                }
+            }
+        }
+        let script = """
+        (() => {
+          const list = document.querySelector('#checklist');
+          return document.readyState !== 'loading' && !!list && list.childElementCount > 0;
+        })()
+        """
+        webView.evaluateJavaScript(script) { result, error in
+            finish(error == nil && (result as? Bool) == true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) {
+            finish(false)
         }
     }
 
