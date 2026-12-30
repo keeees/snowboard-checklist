@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 // Drives the main checklist path in the Snowpack iOS app through accessibility.
 // Screenshots are kept as XCTAttachments and exported from the .xcresult bundle by CI.
@@ -10,11 +11,78 @@ final class ChecklistPathUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    // Downsampled pixels from the area between the status bar and the bottom dock.
+    // Ignore the right edge, where transient scroll indicators appear.
+    func contentPixels(_ screenshot: XCUIScreenshot) -> [UInt8] {
+        guard let cg = screenshot.image.cgImage else { return [] }
+        let w = 100, h = 200
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                    bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+            context?.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        var content: [UInt8] = []
+        for y in 16..<174 {
+            for x in 3..<95 {
+                let i = (y * w + x) * 4
+                content.append(pixels[i])
+                content.append(pixels[i + 1])
+                content.append(pixels[i + 2])
+            }
+        }
+        return content
+    }
+
     func snap(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        var screenshot = XCUIScreen.main.screenshot()
+        var previous = contentPixels(screenshot)
+        var stable = 0
+        var rendered = false
+        // The confirmation toast disappears after a few seconds; capture its current state
+        // only after the underlying form has closed.
+        let failure = name.hasPrefix("99-") || name.hasPrefix("defect-")
+        let deadline = Date().addingTimeInterval(12)
+        while !failure && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.6)
+            screenshot = XCUIScreen.main.screenshot()
+            let current = contentPixels(screenshot)
+            var colors: [Int: Int] = [:]
+            var changed = 0
+            var count = 0
+            for i in stride(from: 0, to: current.count, by: 3) {
+                let key = (Int(current[i]) / 16) * 256 + (Int(current[i + 1]) / 16) * 16 + Int(current[i + 2]) / 16
+                colors[key, default: 0] += 1
+                count += 1
+                if previous.count == current.count {
+                    let diff = abs(Int(current[i]) - Int(previous[i])) +
+                               abs(Int(current[i + 1]) - Int(previous[i + 1])) +
+                               abs(Int(current[i + 2]) - Int(previous[i + 2]))
+                    if diff > 30 { changed += 1 }
+                }
+            }
+            let dominant = colors.values.max() ?? 0
+            rendered = count > 0 && Double(count - dominant) / Double(count) >= 0.005
+            // The submission screenshot may lose its transient toast between frames.
+            // Compare generously there, while still requiring rendered content.
+            let allowed = name == "05b-add-item-submitted" ? count / 12 : max(8, count / 500)
+            if rendered && previous.count == current.count && changed <= allowed {
+                stable += 1
+            } else {
+                stable = 0
+            }
+            previous = current
+            if stable >= 2 { break }
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+        if !failure {
+            XCTAssertTrue(rendered, "Screenshot NAME is blank".replacingOccurrences(of: "NAME", with: name))
+            XCTAssertGreaterThanOrEqual(stable, 2, "Screenshot NAME did not settle".replacingOccurrences(of: "NAME", with: name))
+        }
     }
 
     func dumpHierarchy(_ label: String) {
@@ -104,6 +172,9 @@ final class ChecklistPathUITests: XCTestCase {
         snap("04-add-item-form")
         field.tap()
         field.typeText(addedItem)
+        let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [filled], timeout: 8), .completed, "Item name was not entered")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "Keyboard did not appear")
         snap("05-add-item-filled")
         // Defect check: with the keyboard still up, 保存 must be visible and hittable, and the test taps it.
         let save = app.buttons["保存"].firstMatch
@@ -121,9 +192,14 @@ final class ChecklistPathUITests: XCTestCase {
         geometry.lifetime = .keepAlways
         add(geometry)
         save.tap()
-        snap("05b-add-item-submitted")
         let added = element(labeled: "勾选 " + addedItem)
         XCTAssertTrue(added.waitForExistence(timeout: 10), "Added item did not appear")
+        let formClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [formClosed], timeout: 8), .completed, "Add item form did not close")
+        snap("05b-add-item-submitted")
+        let toast = app.staticTexts["装备已添加"].firstMatch
+        let toastGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        _ = XCTWaiter.wait(for: [toastGone], timeout: 8)
         scrollTo(added)
         snap("06-item-added")
 

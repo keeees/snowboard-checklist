@@ -10,7 +10,11 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const require = createRequire(import.meta.url)
 const registry = await import('./browser-registry.mjs')
 
+const watchdog = await import('./browser-watchdog.mjs')
+await watchdog.sweepStaleBrowserDirs()
+await watchdog.prepareBrowserWatchdog()
 const runDir = mkdtempSync(join(tmpdir(), 'snowpack-e2e-'))
+watchdog.registerManagedDir(runDir)
 const networkLog = join(runDir, 'network.jsonl')
 writeFileSync(networkLog, '')
 const cli = require.resolve('@playwright/test/cli')
@@ -47,6 +51,10 @@ if (leftovers.length) {
   await new Promise(r => setTimeout(r, 500))
   leftovers = registry.registrySurvivors(runDir)
 }
+const staleAfter = watchdog.listManaged().filter(e => e.e2eDir === runDir && !watchdog.alive(e.owner))
+for (const entry of staleAfter) {
+  if (!leftovers.some(l => l.profiles.includes(entry.dir))) leftovers.push({ processes: [], profiles: [entry.dir] })
+}
 const hadSurvivors = leftovers.length > 0
 if (hadSurvivors) {
   console.error('Browser processes or temporary profiles survived the e2e run: ' + JSON.stringify(leftovers))
@@ -67,5 +75,12 @@ try {
   }
 } finally {
   rmSync(runDir, { recursive: true, force: true })
+}
+try {
+  const swept = await watchdog.sweepStaleBrowserDirs()
+  if (swept.cleaned.length) failed = true
+} catch (error) {
+  console.error(error.message)
+  failed = true
 }
 process.exit(signalCode || exitCode || (failed ? 1 : 0))

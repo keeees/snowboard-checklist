@@ -1,4 +1,5 @@
 import { writeRegistry, removeRegistry } from './browser-registry.mjs'
+import { prepareBrowserWatchdog, registerManagedDir, sweepStaleBrowserDirs } from './browser-watchdog.mjs'
 // Isolated browser launches for local tests and metrics.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, appendFileSync, rmSync, mkdtempSync } from 'node:fs'
@@ -216,7 +217,11 @@ export async function launchIsolatedBrowser(browserName = 'chromium', options = 
   installHandlers()
 
   const { server, tempRoot } = await serialize(async () => {
+    const base = tmpdir()
+    await sweepStaleBrowserDirs(base)
+    await prepareBrowserWatchdog(base)
     const tempRoot = mkdtempSync(join(tmpdir(), 'snowpack-browser-'))
+    try { registerManagedDir(tempRoot) } catch (error) { rmSync(tempRoot, { recursive: true, force: true }); throw error }
     const previous = process.env.TMPDIR
     process.env.TMPDIR = tempRoot
     try {

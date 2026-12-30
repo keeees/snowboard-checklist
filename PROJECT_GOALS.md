@@ -43,3 +43,9 @@ CI 通过率的统计窗口：从引入当前版本 Android 模拟器和 iOS 模
 - 布局缺陷的原生侧断言在 CI 中执行：Android 由 `scripts/ci/checklist-path.mjs` 通过 CDP 检查 dock、顶部安全区和键盘下的「保存」；iOS 由 `scripts/ci/ChecklistPathUITests.swift` 检查同样三项，并且直接点击「保存」而不是回车键；首次启动截图由 `scripts/ci/wait-first-paint.mjs` 等到真正首帧后再保存，60 秒内仍为空白则失败。
 - 拍照识别保持 0% 基线，属于后续阶段。
 - 本地测试浏览器统一由 scripts/browser-isolation.mjs 启动，禁用后台下载和代理相关的不必要联网，并在正常退出、错误、SIGINT、SIGTERM 时关闭浏览器进程组、删除临时配置目录。npm run check:browser 检查启动参数；每次浏览器关闭后检查是否残留进程或临时目录。
+
+## 截图定位与强制终止后的清理
+
+- 布局指标按仓库根目录定位首次启动截图：优先使用 LAYOUT_FIRST_LAUNCH（相对路径以仓库根目录为准），然后查找下载的 CI 截图，最后使用仓库内的 scripts/metrics/fixtures/ios-first-launch.png。截图缺失时报错并以非零状态退出，不把缺失截图计为布局缺陷。
+- 启动浏览器的进程若被 SIGKILL，独立的 watchdog 进程会结束对应浏览器并删除临时配置目录。e2e 和 metrics 在开始及结束时也会清理所属进程已退出的临时目录，不影响仍在运行的其他测试。
+- browser_cleanup_survivors 由 npm run metrics 自动测量上述 SIGKILL 清理和残留目录扫描，目标为 0。可单独运行 node scripts/metrics/browser-cleanup.mjs。
