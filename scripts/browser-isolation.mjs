@@ -225,7 +225,11 @@ export async function launchIsolatedBrowser(browserName = 'chromium', options = 
     const previous = process.env.TMPDIR
     process.env.TMPDIR = tempRoot
     try {
-      const args = browserName === 'chromium' ? [...chromiumArgs(), ...(options.args || [])] : [...chromiumArgs(), ...(options.args || [])]
+      // Linux WebKit rejects Chromium-only command-line switches.
+    const chromiumOnly = new Set(['--no-proxy-server', '--disable-background-networking', '--disable-component-update', '--no-first-run'])
+    const args = browserName === 'chromium'
+      ? [...chromiumArgs(), ...(options.args || [])]
+      : (options.args || []).filter(a => !a.startsWith('--disable-features=') && !chromiumOnly.has(a))
       if (browserName === 'chromium') assertChromiumArgs(args)
       const server = await type.launchServer({
         ...options, args, host: '127.0.0.1',

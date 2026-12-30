@@ -10,11 +10,11 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   timeout: 45000,
-  use: { baseURL, locale: 'zh-CN', launchOptions: { args: chromiumArgs() }, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  use: { baseURL, locale: 'zh-CN', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: chromiumArgs() } } },
-    ...(process.platform === 'darwin' ? [] : [{ name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: { args: chromiumArgs() } } }]),
-    { name: 'mobile-webkit', use: { ...devices['iPhone 13'], launchOptions: { args: chromiumArgs() } } }
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], browserName: 'chromium', launchOptions: { args: chromiumArgs() } } },
+    ...(process.platform === 'darwin' ? [] : [{ name: 'firefox', use: { ...devices['Desktop Firefox'], browserName: 'firefox', launchOptions: { firefoxUserPrefs: { 'network.proxy.type': 0, 'app.update.auto': false, 'toolkit.telemetry.enabled': false, 'extensions.update.enabled': false } } } }]),
+    { name: 'mobile-webkit', use: { ...devices['iPhone 13'], browserName: 'webkit' } }
   ],
   globalSetup: './scripts/e2e-global-setup.mjs',
   webServer: [{
