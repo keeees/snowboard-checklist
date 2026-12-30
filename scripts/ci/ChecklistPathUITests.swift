@@ -109,9 +109,22 @@ final class ChecklistPathUITests: XCTestCase {
         return false
     }
 
+    // Web accessibility can report an element as hittable even when a fixed overlay
+    // covers it. Require the whole element to sit between the status bar and the dock.
+    func isInVisibleContent(_ element: XCUIElement) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        let height = app.frame.height
+        let top: CGFloat = height >= 852 ? 62 : 20
+        let dock = app.buttons["清单"]
+        let bottom = dock.exists ? dock.frame.minY - 8 : height - 116
+        guard frame.height > 0, frame.minY >= top, frame.maxY <= bottom else { return false }
+        return element.isHittable
+    }
+
     func scrollTo(_ element: XCUIElement) {
         var tries = 0
-        while tries < 12 && !(element.exists && element.isHittable) {
+        while tries < 12 && !isInVisibleContent(element) {
             let height = app.frame.height
             var distance = height * 0.32
             if element.exists {
@@ -162,11 +175,26 @@ final class ChecklistPathUITests: XCTestCase {
             return
         }
         let targetLabel = target.label
-        scrollTo(target)
-        target.tap()
+        let checkbox = element(labeled: targetLabel)
+        scrollTo(checkbox)
         sleep(1)
+        let beforeTap = checkbox.frame
+        let visibleBeforeTap = isInVisibleContent(checkbox)
+        if !visibleBeforeTap {
+            snap("99-failure-checkbox-not-visible")
+            dumpHierarchy("hierarchy-checkbox-not-visible")
+        }
+        XCTAssertTrue(visibleBeforeTap, "Item \(targetLabel) is not fully visible above the dock: \(beforeTap)")
+        checkbox.tap()
         let checkedTarget = element(labeled: targetLabel)
-        XCTAssertEqual(checkedTarget.value as? String, "1", "Item \(targetLabel) did not become checked")
+        let becameChecked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: checkedTarget)
+        _ = XCTWaiter.wait(for: [becameChecked], timeout: 8)
+        let checkedValue = checkedTarget.value as? String
+        if checkedValue != "1" {
+            snap("99-failure-checkbox-not-checked")
+            dumpHierarchy("hierarchy-checkbox-not-checked")
+        }
+        XCTAssertEqual(checkedValue, "1", "Item \(targetLabel) did not become checked; frame before tap: \(beforeTap)")
         snap("03-item-checked")
 
         let addButton = app.buttons["添加装备"]
@@ -209,6 +237,7 @@ final class ChecklistPathUITests: XCTestCase {
         let toastGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
         _ = XCTWaiter.wait(for: [toastGone], timeout: 8)
         scrollTo(added)
+        XCTAssertTrue(isInVisibleContent(added), "Added item is not fully visible: \(added.frame)")
         snap("06-item-added")
 
         app.terminate()
