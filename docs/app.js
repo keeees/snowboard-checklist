@@ -772,6 +772,21 @@ function openItemModal(item, defaultCategory = '未分类', defaultBag) {
     if (!commitState(next, isNew ? '装备已添加' : '装备已更新')) return
     closeModal()
     render()
+    if (isNew && window.innerWidth <= 600) {
+      const added = [...document.querySelectorAll('#checklist [data-testid]')]
+        .find(input => input.dataset.testid === 'item-check-' + nextItem.id)
+      if (added) {
+        // Show the newly added item at a consistent position after the keyboard closes.
+        const showAdded = () => {
+          if (!added.isConnected) return
+          const row = added.closest('.item') || added
+          const rect = row.getBoundingClientRect()
+          window.scrollTo(0, Math.max(0, window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2))
+        }
+        requestAnimationFrame(() => requestAnimationFrame(showAdded))
+        setTimeout(showAdded, 450)
+      }
+    }
   })
   backdrop.append(modal)
   modalA11y(backdrop, modal, firstInput, previousFocus)

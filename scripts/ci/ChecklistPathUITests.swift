@@ -111,12 +111,20 @@ final class ChecklistPathUITests: XCTestCase {
 
     func scrollTo(_ element: XCUIElement) {
         var tries = 0
-        while tries < 8 && !(element.exists && element.isHittable) {
-            if element.exists && element.frame.minY < app.frame.midY {
-                app.swipeDown()
-            } else {
-                app.swipeUp()
+        while tries < 12 && !(element.exists && element.isHittable) {
+            let height = app.frame.height
+            var distance = height * 0.32
+            if element.exists {
+                // Bring the target close to the middle, without a momentum fling.
+                distance = element.frame.midY - height * 0.5
+                distance = max(-height * 0.4, min(height * 0.4, distance))
+                if abs(distance) < 40 { distance = distance < 0 ? -40 : 40 }
             }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: height * 0.5 + distance / 2))
+            let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: height * 0.5 - distance / 2))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+            Thread.sleep(forTimeInterval: 0.4)
             tries += 1
         }
     }

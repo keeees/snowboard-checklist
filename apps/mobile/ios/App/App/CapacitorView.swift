@@ -24,6 +24,19 @@ final class SnowpackViewController: CAPBridgeViewController {
         NotificationCenter.default.removeObserver(self)
     }
 
+    private func refreshWebContent() {
+        guard let webView = webView else { return }
+        webView.setNeedsLayout()
+        webView.layoutIfNeeded()
+        let scroll = webView.scrollView
+        scroll.setNeedsLayout()
+        scroll.layoutIfNeeded()
+        scroll.layer.setNeedsDisplay()
+        for layer in scroll.layer.sublayers ?? [] {
+            layer.setNeedsDisplay()
+        }
+    }
+
     @objc private func keyboardChanged(_ notification: Notification) {
         if notification.name == UIResponder.keyboardWillHideNotification ||
            notification.name == UIResponder.keyboardDidHideNotification {
@@ -34,6 +47,7 @@ final class SnowpackViewController: CAPBridgeViewController {
         publishKeyboard()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             self?.publishKeyboard()
+            if self?.keyboardScreenFrame == nil { self?.refreshWebContent() }
         }
     }
 
