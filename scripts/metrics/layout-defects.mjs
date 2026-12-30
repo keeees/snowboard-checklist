@@ -53,7 +53,7 @@ export async function measureLayoutDefects() {
     // that is actually painted there (not clipped away) counts as covered by the dock.
     checks.dock_covers_last_item = await page.evaluate(async () => {
       const b = document.body
-      const sc = b.scrollHeight > b.clientHeight + 1 ? b : document.scrollingElement
+      const sc = getComputedStyle(b).overflowY === 'auto' ? b : document.scrollingElement
       const items = [...document.querySelectorAll('#checklist .item')].filter(el => el.getClientRects().length)
       items[items.length - 1].scrollIntoView({ block: 'end' })
       const last = items[items.length - 1].getBoundingClientRect()

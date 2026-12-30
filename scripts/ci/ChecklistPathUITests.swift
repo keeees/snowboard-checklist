@@ -113,6 +113,13 @@ final class ChecklistPathUITests: XCTestCase {
         let saveHittable = save.isHittable
         if !saveHittable { snap("defect-save-not-hittable") }
         XCTAssertTrue(saveHittable, "保存 is not hittable while the keyboard is up")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY + 1, "保存 overlaps the keyboard")
+        let position = "save=\(save.frame) keyboard=\(keyboard.frame)"
+        let geometry = XCTAttachment(string: position)
+        geometry.name = "keyboard-geometry.txt"
+        geometry.lifetime = .keepAlways
+        add(geometry)
         save.tap()
         snap("05b-add-item-submitted")
         let added = element(labeled: "勾选 " + addedItem)
@@ -138,41 +145,111 @@ final class ChecklistPathUITests: XCTestCase {
         scrollTo(persistedAdded)
         snap("09-after-relaunch-added-item")
 
-        // Defect check: the last checklist item can be scrolled fully above the bottom dock.
-        let dock = app.buttons["清单"]
-        let items = checkboxes()
-        app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp()
-        sleep(1)
-        var lastItem: XCUIElement?
-        var lastMaxY: CGFloat = -1
-        for index in 0..<items.count {
-            let item = items.element(boundBy: index)
-            if item.exists && item.frame.maxY > lastMaxY && item.frame.minY < app.frame.maxY {
-                lastMaxY = item.frame.maxY
-                lastItem = item
-            }
+        // Layout checks on the rendered screen. Accessibility frames can include clipped elements,
+        // so inspect the pixels in the status-bar and dock areas.
+        let dockNav = app.buttons["清单"]
+        XCTAssertTrue(dockNav.exists && dockNav.isHittable, "Bottom dock is missing")
+
+        func flatten(_ snapshot: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
+            var result = [snapshot]
+            for child in snapshot.children { result.append(contentsOf: flatten(child)) }
+            return result
         }
+        func dragPage(_ distance: CGFloat) {
+            // Positive distance scrolls the content upward.
+            let h = app.frame.height
+            let d = max(-h * 0.4, min(h * 0.4, distance))
+            let startY = h * 0.5 + d / 2
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: startY))
+            let end = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: startY - d))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        let checklistBoxes = flatten(try app.snapshot()).filter { $0.label.hasPrefix("勾选 ") }
+        XCTAssertFalse(checklistBoxes.isEmpty, "No checklist items found")
+        let lastLabel = checklistBoxes.last?.label ?? "勾选 烘鞋器"
+        let lastItem = element(labeled: lastLabel)
+        for _ in 0..<12 {
+            guard lastItem.exists else { app.swipeUp(); continue }
+            let frame = lastItem.frame
+            let desired = dockNav.frame.minY - 110
+            let delta = frame.minY - desired
+            if frame.minY > app.frame.height * 0.35 && frame.maxY < dockNav.frame.minY - 8 { break }
+            dragPage(delta)
+        }
+        sleep(1)
         snap("11-scrolled-for-dock-check")
-        if dock.exists, let lastItem = lastItem {
-            let clear = lastItem.frame.maxY <= dock.frame.minY || lastItem.frame.minY >= dock.frame.maxY
-            if !clear { snap("defect-dock-covers-last-item") }
-            XCTAssertTrue(clear, "Last visible checklist item overlaps the bottom dock: item maxY \(lastItem.frame.maxY), dock minY \(dock.frame.minY)")
+        XCTAssertTrue(lastItem.exists, "Last checklist item \(lastLabel) missing")
+        XCTAssertTrue(dockNav.exists && dockNav.isHittable, "Bottom dock is missing after scrolling")
+        let lastVisible = lastItem.frame.minY >= 0 && lastItem.frame.maxY <= dockNav.frame.minY - 4 && lastItem.isHittable
+        if !lastVisible { snap("defect-dock-covers-last-item") }
+        XCTAssertTrue(lastVisible, "Last checklist item is not visible above the bottom dock: item \(lastItem.frame), dock \(dockNav.frame.minY)")
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let statusBar = springboard.statusBars.firstMatch
+        let measuredStatus = statusBar.exists ? statusBar.frame.maxY : 0
+        // Check the lower part of the status bar too; iPhone 17 Pro has a 62 pt top inset.
+        let safeTop: CGFloat = max(measuredStatus, app.frame.height >= 852 ? 54 : 20)
+
+        func coloredPixels(in regions: [CGRect]) -> Int {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage else {
+                XCTFail("Could not read screenshot")
+                return Int.max
+            }
+            let w = cg.width, h = cg.height
+            var pixels = [UInt8](repeating: 0, count: w * h * 4)
+            pixels.withUnsafeMutableBytes { buffer in
+                let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                        bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+                context?.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            let scale = CGFloat(w) / app.frame.width
+            var count = 0
+            for region in regions {
+                let x0 = max(0, Int(region.minX * scale)), x1 = min(w - 1, Int(region.maxX * scale))
+                let y0 = max(0, Int(region.minY * scale)), y1 = min(h - 1, Int(region.maxY * scale))
+                if x0 > x1 || y0 > y1 { continue }
+                for y in stride(from: y0, through: y1, by: 3) {
+                    for x in stride(from: x0, through: x1, by: 3) {
+                        let i = (y * w + x) * 4
+                        let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+                        if max(r, max(g, b)) - min(r, min(g, b)) > 30 { count += 1 }
+                    }
+                }
+            }
+            return count
         }
 
-        // Defect check: after scrolling, content at the top stays below the status bar / safe area.
-        let statusBar = app.statusBars.firstMatch
-        let safeTop: CGFloat = statusBar.exists ? statusBar.frame.maxY : 54
-        var topContentMinY: CGFloat = app.frame.maxY
-        let texts = app.staticTexts
-        for index in 0..<min(texts.count, 80) {
-            let t = texts.element(boundBy: index)
-            if t.exists && t.frame.minY >= 0 && t.frame.minY < topContentMinY && t.frame.height > 0 && t.frame.height < 200 {
-                topContentMinY = t.frame.minY
+        // Scroll a colored overview card toward the top so the status-bar check exercises the defect.
+        app.buttons["清单"].tap()
+        sleep(1)
+        let yellowCard = app.staticTexts["行李与证件"].firstMatch
+        // The overview card and the checklist group share this label; pick the upper one.
+        for _ in 0..<10 {
+            let candidates = flatten(try app.snapshot()).filter { $0.elementType == .staticText && $0.label == "行李与证件" }
+            let candidateY = candidates.map { $0.frame.midY }.min(by: { abs($0 - 20) < abs($1 - 20) })
+            guard let y = candidateY else {
+                if yellowCard.exists { break }
+                app.swipeDown()
+                continue
             }
+            let delta = y - 15
+            if abs(delta) < 30 { break }
+            dragPage(delta)
         }
+        sleep(1)
         snap("12-scrolled-for-safe-area-check")
-        if topContentMinY < safeTop - 1 { snap("defect-content-under-status-bar") }
-        XCTAssertGreaterThanOrEqual(topContentMinY, safeTop - 1, "Content is drawn under the status bar: top content y \(topContentMinY), safe area bottom \(safeTop)")
+        let topColored = coloredPixels(in: [CGRect(x: 0, y: 0, width: app.frame.width, height: safeTop - 2)])
+        if topColored > 20 { snap("defect-content-under-status-bar") }
+        XCTAssertLessThanOrEqual(topColored, 20, "Content is drawn under the status bar (\(topColored) colored pixels above y=\(safeTop))")
+
+        let dockTop = dockNav.frame.minY - 4
+        let bottomColored = coloredPixels(in: [
+            CGRect(x: 0, y: dockTop + 2, width: 16, height: app.frame.height - dockTop - 2),
+            CGRect(x: app.frame.width - 16, y: dockTop + 2, width: 16, height: app.frame.height - dockTop - 2),
+            CGRect(x: 0, y: app.frame.height - 30, width: app.frame.width, height: 30)
+        ])
+        XCTAssertLessThanOrEqual(bottomColored, 20, "Content is drawn in the bottom dock area (\(bottomColored) colored pixels)")
 
         let assistant = app.buttons["助手"]
         if assistant.exists && assistant.isHittable {

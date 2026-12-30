@@ -1152,7 +1152,6 @@ function jumpTo(selector) {
 
 function showHome() {
   document.documentElement.scrollTop = 0
-  document.body.scrollTop = 0
 }
 
 function highlightSection() {
@@ -1422,20 +1421,44 @@ mountAssistant({
 })
 
 
-// Track the on-screen keyboard through the visual viewport so bottom sheets stay above it.
+// iOS WKWebView may not resize its visual viewport when the keyboard opens.
+// The native shell reports the covered height; browsers report it through visualViewport.
+let nativeKeyboardHeight = 0
+let nativeKeyboardTop = null
 function syncKeyboardInset() {
   const vv = window.visualViewport
-  if (!vv) return
-  const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
-  document.documentElement.style.setProperty('--keyboard-inset', inset + 'px')
-  const modal = document.querySelector('#modalRoot .modal')
-  if (inset > 0 && modal) {
-    // Wait for the resized sheet to lay out, then scroll its actions fully into view.
-    requestAnimationFrame(() => requestAnimationFrame(() => { modal.scrollTop = modal.scrollHeight }))
+  const root = document.documentElement
+  let offset = 0
+  let inset = 0
+  if (vv) {
+    offset = Math.max(0, Math.round(vv.offsetTop))
+    inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
   }
+  if (nativeKeyboardHeight > 0) {
+    const nativeInset = Math.max(0, Math.round(window.innerHeight - (window.innerWidth ? nativeKeyboardTop : 0)))
+    inset = Math.max(inset, nativeInset)
+  }
+  const open = inset > 0 || nativeKeyboardHeight > 0
+  root.style.setProperty('--keyboard-inset', inset + 'px')
+  root.style.setProperty('--keyboard-offset', (open ? offset : 0) + 'px')
+  if (open) root.dataset.keyboard = 'open'
+  else delete root.dataset.keyboard
 }
+window.addEventListener('snowpack:keyboard', event => {
+  const detail = event.detail || {}
+  nativeKeyboardHeight = Number(detail.height) || 0
+  // Native overlap is expressed as a fraction of the web view, independent of CSS zoom.
+  nativeKeyboardTop = window.innerHeight * (1 - (Number(detail.fraction) || 0))
+  syncKeyboardInset()
+  requestAnimationFrame(syncKeyboardInset)
+  setTimeout(syncKeyboardInset, 350)
+})
+window.addEventListener('resize', syncKeyboardInset)
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', syncKeyboardInset)
   window.visualViewport.addEventListener('scroll', syncKeyboardInset)
   syncKeyboardInset()
 }
+document.addEventListener('click', event => {
+  if (event.target.closest?.('#addItemBtn, #quickAdd')) requestAnimationFrame(syncKeyboardInset)
+})

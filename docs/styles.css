@@ -376,33 +376,53 @@ input[type=checkbox]:not([role=switch]):checked::before { content: ''; border: s
 .assistant-settings { margin-top: 8px; }
 .assistant-settings summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 
-/* Keep scrolled content from sliding under the iOS status bar / Dynamic Island.
-   The page scrolls inside body, which starts below the top safe area and ends
-   above the floating dock, so rows never slide behind the dock. */
-html {
-  height: 100%;
-  overflow: hidden;
+/* Keep normal document scrolling so fixed controls remain visible on iOS.
+   Opaque fixed areas hide content that scrolls under the status bar and the dock. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: 15;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--canvas);
 }
-body {
-  height: calc(100% - env(safe-area-inset-top) - var(--dock-clearance));
-  margin-top: env(safe-area-inset-top);
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+body::after {
+  content: '';
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(82px + env(safe-area-inset-bottom));
+  background: var(--canvas);
+  border-top: 1px solid var(--hairline);
 }
-body:has(.modal) { overflow: hidden }
-
-/* Keep checklist rows and the end of the page clear of the floating dock. */
-.item, .group, #checklist, #tripLibrary, .travel-rules {
-  scroll-margin-bottom: var(--dock-clearance);
+@media (min-width: 601px) {
+  body::after { display: none }
 }
 main {
-  padding-bottom: calc(var(--dock-clearance) + 24px);
+  padding-bottom: var(--dock-clearance);
 }
 
 /* Lift bottom sheets above the on-screen keyboard. */
 .modal-backdrop {
+  top: var(--keyboard-offset, 0px);
   bottom: var(--keyboard-inset, 0px);
 }
-.modal {
-  max-height: calc(100dvh - env(safe-area-inset-top) - 12px - var(--keyboard-inset, 0px));
+html[data-keyboard='open'] .modal:not(.detail) {
+  max-height: calc(100% - env(safe-area-inset-top) - 12px);
+  padding-bottom: 12px;
+}
+html[data-keyboard='open'] .modal:not(.detail) .modal-actions,
+form.modal:has(#item-name) > .modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--canvas);
+  padding-block: 6px;
+}
+html[data-keyboard='open'] .modal-backdrop {
+  padding-top: env(safe-area-inset-top);
 }

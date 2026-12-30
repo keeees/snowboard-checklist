@@ -23,6 +23,14 @@ async function launch() {
   await sleep(3000)
 }
 
+async function relaunch() {
+  // Android WebView writes localStorage to disk asynchronously. Background the app,
+  // as a user does when leaving it, and give the last write time to reach disk.
+  adb('shell', 'input', 'keyevent', '3')
+  await sleep(6000)
+  await launch()
+}
+
 async function connect() {
   const deadline = Date.now() + 90000
   let lastError = ''
@@ -60,7 +68,7 @@ async function connect() {
 try {
   adb('shell', 'input', 'keyevent', '82')
   await launch()
-  await driveChecklistPath({ connect, relaunch: launch, screenshot, outDir: OUT })
+  await driveChecklistPath({ connect, relaunch, screenshot, outDir: OUT })
   console.log('Android checklist path passed')
 } catch (error) {
   console.error('Android checklist path FAILED: ' + (error.stack || error.message))

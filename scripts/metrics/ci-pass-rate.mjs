@@ -5,11 +5,21 @@
 // runner that was never acquired) are excluded because they say nothing about the job itself.
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { round, today, repoRoot } from './common.mjs'
 
 const REPO = process.env.METRICS_REPO || 'keeees/snowboard-checklist'
 const BRANCH = process.env.METRICS_BRANCH || 'feat/native-app'
-export const CI_FINAL_SHA = process.env.METRICS_CI_SINCE || 'e911543803e1af773964771eb83a6632dfd85c05'
+function finalJobsCommit() {
+  const workflow = readFileSync(resolve(repoRoot, '.github/workflows/native-check.yml'), 'utf8')
+  const marker = workflow.split('\n').find(line => line.trim().startsWith('NATIVE_CI_METRICS_WINDOW:'))
+  if (!marker) throw new Error('NATIVE_CI_METRICS_WINDOW marker missing from workflow')
+  const commits = execFileSync('git', ['log', '--first-parent', '--reverse', '--format=%H', '-S', marker.trim(), 'HEAD', '--', '.github/workflows/native-check.yml'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+  if (!commits.length) throw new Error('Commit introducing ' + marker.trim() + ' not found')
+  return commits[commits.length - 1]
+}
+export const CI_FINAL_SHA = process.env.METRICS_CI_SINCE || finalJobsCommit()
 const JOBS = { android: 'android-emulator', ios: 'ios-simulator' }
 
 function gh(args) {

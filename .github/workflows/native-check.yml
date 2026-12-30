@@ -7,6 +7,8 @@ permissions:
 
 env:
   CAP_TELEMETRY_DISABLED: '1'
+  # CI pass-rate measurement starts at the commit that introduced this version of the native jobs.
+  NATIVE_CI_METRICS_WINDOW: layout-defects-v2
 
 jobs:
   web-and-android:
@@ -227,6 +229,7 @@ jobs:
                 let n = 0
                 for (const test of manifest) for (const a of test.attachments || []) {
                   const name = a.suggestedHumanReadableName || a.exportedFileName
+                  if (/[.](mp4|mov)$/i.test(a.exportedFileName)) continue
                   const ext = path.extname(a.exportedFileName) || ""
                   const safe = name.replace(/_\d+_[0-9A-F-]{36}/i, "").replace(/[^\w.\-\u4e00-\u9fff]+/g, "-")
                   fs.copyFileSync(path.join(dir, a.exportedFileName), path.join("ios-screenshots", safe.includes(".") ? safe : safe + ext))
