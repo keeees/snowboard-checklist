@@ -46,6 +46,6 @@ CI 通过率的统计窗口：从引入当前版本 Android 模拟器和 iOS 模
 
 ## 截图定位与强制终止后的清理
 
-- 布局指标按仓库根目录定位首次启动截图：优先使用 LAYOUT_FIRST_LAUNCH（相对路径以仓库根目录为准），然后查找下载的 CI 截图，最后使用仓库内的 scripts/metrics/fixtures/ios-first-launch.png。截图缺失时报错并以非零状态退出，不把缺失截图计为布局缺陷。
+- 布局指标按仓库根目录定位首次启动截图：显式设置 LAYOUT_FIRST_LAUNCH 时使用该路径（相对路径以仓库根目录为准）。默认只查找属于当前 HEAD 的仓库内截图或 ski-ci-artifacts/<sha>/ 下的 CI 截图，不回退到旧提交的截图或仓库内的参考截图。找不到对应截图时报错并以非零状态退出，不把缺失截图计为布局缺陷。
 - 启动浏览器的进程若被 SIGKILL，独立的 watchdog 进程会结束对应浏览器并删除临时配置目录。e2e 和 metrics 在开始及结束时也会清理所属进程已退出的临时目录，不影响仍在运行的其他测试。
 - browser_cleanup_survivors 由 npm run metrics 自动测量上述 SIGKILL 清理和残留目录扫描，目标为 0。可单独运行 node scripts/metrics/browser-cleanup.mjs。

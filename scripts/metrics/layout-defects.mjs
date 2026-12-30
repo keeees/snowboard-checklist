@@ -4,10 +4,11 @@
 //  2. content_under_status_bar - with a 59px top safe area, scrolled content must stay below the safe-area top
 //  3. save_covered_by_keyboard - with the add-item form open and a 336px keyboard simulated on the visual viewport,
 //                               the 保存 button must be inside the visible area and hittable
-//  4. blank_first_launch      - the iOS first-launch screenshot (LAYOUT_FIRST_LAUNCH, downloaded CI artifacts,
-//                               or the committed reference screenshot) must not be blank
+//  4. blank_first_launch      - the iOS first-launch screenshot (explicit LAYOUT_FIRST_LAUNCH, or by default a
+//                               screenshot from the current HEAD) must not be blank
 // Usage: node scripts/metrics/layout-defects.mjs   (expects dist/ from npm run build)
-import { existsSync, readdirSync, statSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, realpathSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { resolve, dirname, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { startServers, launchBrowser, repoRoot, today } from './common.mjs'
@@ -16,12 +17,48 @@ import { blankScore } from '../ci/png-blank.mjs'
 const KEYBOARD = 336
 const SAFE_TOP = 59
 
+// Read Git metadata directly so this also works in a container where Git reports dubious ownership.
+function currentHead() {
+  try {
+    let gitDir = resolve(repoRoot, '.git')
+    if (statSync(gitDir).isFile()) {
+      const match = readFileSync(gitDir, 'utf8').match(/^gitdir:\s*(.+)$/m)
+      if (!match) return null
+      gitDir = resolve(repoRoot, match[1].trim())
+    }
+    const commonFile = resolve(gitDir, 'commondir')
+    const common = existsSync(commonFile) ? resolve(gitDir, readFileSync(commonFile, 'utf8').trim()) : gitDir
+    let value = readFileSync(resolve(gitDir, 'HEAD'), 'utf8').trim()
+    for (let i = 0; value.startsWith('ref:') && i < 5; i++) {
+      const ref = value.slice(4).trim()
+      let next = null
+      for (const dir of [gitDir, common]) {
+        const file = resolve(dir, ref)
+        if (existsSync(file)) { next = readFileSync(file, 'utf8').trim(); break }
+      }
+      const packed = resolve(common, 'packed-refs')
+      if (!next && existsSync(packed)) {
+        for (const line of readFileSync(packed, 'utf8').split('\n')) {
+          const [sha, name] = line.split(' ')
+          if (name === ref) { next = sha; break }
+        }
+      }
+      if (!next) return null
+      value = next
+    }
+    return /^[0-9a-f]{40}$/.test(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
 // Resolve from the repository root, independent of the caller's working directory.
 export function newestFirstLaunch() {
   const checked = []
   const isFile = p => { try { return statSync(p).isFile() } catch { return false } }
-  const missing = () => {
-    throw new Error('layout_defects: iOS first-launch screenshot is missing or unreadable. Checked: ' + checked.join(', ') +
+  const missing = detail => {
+    throw new Error('layout_defects: iOS first-launch screenshot is missing or unreadable. ' +
+      (detail ? detail + '. ' : '') + 'Checked: ' + checked.join(', ') +
       '. Set LAYOUT_FIRST_LAUNCH to an existing screenshot (relative paths resolve from the repository root).')
   }
   if (process.env.LAYOUT_FIRST_LAUNCH) {
@@ -31,22 +68,47 @@ export function newestFirstLaunch() {
     return missing()
   }
 
+  const head = currentHead()
+  if (!head) return missing('Cannot determine the current Git HEAD')
+
+  const found = []
+  const consider = (p, directoryMatchesHead = false) => {
+    if (!isFile(p)) return
+    const metadataPath = p.replace(/\.png$/, '.json')
+    try {
+      if (existsSync(metadataPath)) {
+        const metadata = JSON.parse(readFileSync(metadataPath, 'utf8'))
+        if (metadata && Object.hasOwn(metadata, 'sourceSha')) {
+          if (metadata.sourceSha !== head) return
+          const digest = createHash('sha256').update(readFileSync(p)).digest('hex')
+          if (metadata.screenshotSha256 !== digest) return
+          found.push(p)
+          return
+        }
+      }
+      // Older CI captures have no commit metadata; their named artifact directory identifies the commit.
+      if (directoryMatchesHead) found.push(p)
+    } catch {
+      // Unreadable or invalid provenance is not evidence that this screenshot belongs to HEAD.
+    }
+  }
+
   const local = [
     resolve(repoRoot, 'ios-screenshots', '00-first-launch.png'),
     resolve(repoRoot, 'test-results', 'ios', '00-first-launch.png')
   ]
-  const found = []
-  for (const p of local) { checked.push(p); if (isFile(p)) found.push(p) }
+  for (const p of local) { checked.push(p); consider(p) }
 
   // A nested clone may be several levels below the workspace that holds downloaded artifacts.
   for (let dir = repoRoot; ; dir = dirname(dir)) {
     const artifacts = resolve(dir, 'ski-ci-artifacts')
-    checked.push(resolve(artifacts, '*', 'ios', '00-first-launch.png'))
+    checked.push(resolve(artifacts, head.slice(0, 7), 'ios', '00-first-launch.png'))
     if (existsSync(artifacts)) {
       for (const name of readdirSync(artifacts)) {
+        const match = name.match(/^([0-9a-f]{7,40})(?:-(?:pr|push|dispatch))?$/)
+        if (!match || !head.startsWith(match[1])) continue
         for (const sub of ['ios', 'ios-screenshots']) {
-          const p = resolve(artifacts, name, sub, '00-first-launch.png')
-          if (isFile(p)) found.push(p)
+          consider(resolve(artifacts, name, sub, '00-first-launch.png'), true)
         }
       }
       break
@@ -55,11 +117,7 @@ export function newestFirstLaunch() {
   }
   found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs || a.localeCompare(b))
   if (found.length) return found[0]
-
-  const fallback = resolve(repoRoot, 'scripts', 'metrics', 'fixtures', 'ios-first-launch.png')
-  checked.push(fallback)
-  if (isFile(fallback)) return fallback
-  return missing()
+  return missing('No default screenshot belongs to current HEAD ' + head)
 }
 
 async function openApp(browser, baseURL) {
