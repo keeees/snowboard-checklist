@@ -18,7 +18,7 @@ while true; do
     -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
     -resultBundlePath "$result" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-    | tee "$log"
+    2>&1 | tee "$log"
   status=${PIPESTATUS[0]}
   echo "UI test exit status: $status"
 
