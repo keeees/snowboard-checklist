@@ -188,8 +188,9 @@ jobs:
           echo "APP=$APP" >> "$GITHUB_ENV"
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" com.snowpack.checklist
-          sleep 6
-          xcrun simctl io "$UDID" screenshot ios-screenshots/00-first-launch.png
+          # Wait for a real first paint instead of a fixed delay: keep capturing until the
+          # screenshot is no longer a blank launch screen (or 60s pass), then assert it.
+          node scripts/ci/wait-first-paint.mjs "$UDID" ios-screenshots/00-first-launch.png
       - name: Add UI test target
         run: |
           gem list xcodeproj || sudo gem install xcodeproj --no-document

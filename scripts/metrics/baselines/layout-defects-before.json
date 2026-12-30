@@ -1,0 +1,40 @@
+{
+  "metric": "layout_defects",
+  "value": 4,
+  "target": 0,
+  "checks": {
+    "dock_covers_last_item": {
+      "defect": true,
+      "paintedBehindDock": 1416,
+      "names": [
+        "group",
+        "item"
+      ],
+      "lastBottom": 750,
+      "dockTop": 766,
+      "lastVisibleAboveDock": true
+    },
+    "content_under_status_bar": {
+      "defect": true,
+      "insetTop": 59,
+      "bodyTop": -1862,
+      "contentInSafeArea": [
+        "LABEL",
+        "item",
+        "item-name"
+      ]
+    },
+    "save_covered_by_keyboard": {
+      "defect": true,
+      "saveBottom": 818,
+      "visibleBottom": 538,
+      "keyboardInset": ""
+    },
+    "blank_first_launch": {
+      "defect": true,
+      "screenshot": "/Users/ke/workspace/ski-ci-artifacts/e911543-push/ios/00-first-launch.png",
+      "nonDominantRatio": 0
+    }
+  },
+  "date": "2026-12-30"
+}

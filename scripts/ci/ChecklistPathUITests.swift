@@ -105,18 +105,15 @@ final class ChecklistPathUITests: XCTestCase {
         field.tap()
         field.typeText(addedItem)
         snap("05-add-item-filled")
-        // The keyboard covers the sheet's 保存 button; submit from the keyboard's return key, then fall back to 保存.
-        let returnKey = app.keyboards.buttons.matching(NSPredicate(format: "label IN %@", ["Return", "return", "换行", "完成", "Done", "go", "Go"])).firstMatch
-        if returnKey.exists {
-            returnKey.tap()
-        } else {
-            field.typeText("\n")
-        }
-        sleep(1)
+        // Defect check: with the keyboard still up, 保存 must be visible and hittable, and the test taps it.
         let save = app.buttons["保存"].firstMatch
-        if save.exists && save.isHittable {
-            save.tap()
-        }
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "保存 button missing")
+        let keyboardUp = app.keyboards.count > 0
+        XCTAssertTrue(keyboardUp, "Keyboard was not up while editing the item name")
+        let saveHittable = save.isHittable
+        if !saveHittable { snap("defect-save-not-hittable") }
+        XCTAssertTrue(saveHittable, "保存 is not hittable while the keyboard is up")
+        save.tap()
         snap("05b-add-item-submitted")
         let added = element(labeled: "勾选 " + addedItem)
         XCTAssertTrue(added.waitForExistence(timeout: 10), "Added item did not appear")
@@ -140,6 +137,42 @@ final class ChecklistPathUITests: XCTestCase {
         XCTAssertTrue(persistedAdded.waitForExistence(timeout: 10), "Added item did not persist across relaunch")
         scrollTo(persistedAdded)
         snap("09-after-relaunch-added-item")
+
+        // Defect check: the last checklist item can be scrolled fully above the bottom dock.
+        let dock = app.buttons["清单"]
+        let items = checkboxes()
+        app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp(); app.swipeUp()
+        sleep(1)
+        var lastItem: XCUIElement?
+        var lastMaxY: CGFloat = -1
+        for index in 0..<items.count {
+            let item = items.element(boundBy: index)
+            if item.exists && item.frame.maxY > lastMaxY && item.frame.minY < app.frame.maxY {
+                lastMaxY = item.frame.maxY
+                lastItem = item
+            }
+        }
+        snap("11-scrolled-for-dock-check")
+        if dock.exists, let lastItem = lastItem {
+            let clear = lastItem.frame.maxY <= dock.frame.minY || lastItem.frame.minY >= dock.frame.maxY
+            if !clear { snap("defect-dock-covers-last-item") }
+            XCTAssertTrue(clear, "Last visible checklist item overlaps the bottom dock: item maxY \(lastItem.frame.maxY), dock minY \(dock.frame.minY)")
+        }
+
+        // Defect check: after scrolling, content at the top stays below the status bar / safe area.
+        let statusBar = app.statusBars.firstMatch
+        let safeTop: CGFloat = statusBar.exists ? statusBar.frame.maxY : 54
+        var topContentMinY: CGFloat = app.frame.maxY
+        let texts = app.staticTexts
+        for index in 0..<min(texts.count, 80) {
+            let t = texts.element(boundBy: index)
+            if t.exists && t.frame.minY >= 0 && t.frame.minY < topContentMinY && t.frame.height > 0 && t.frame.height < 200 {
+                topContentMinY = t.frame.minY
+            }
+        }
+        snap("12-scrolled-for-safe-area-check")
+        if topContentMinY < safeTop - 1 { snap("defect-content-under-status-bar") }
+        XCTAssertGreaterThanOrEqual(topContentMinY, safeTop - 1, "Content is drawn under the status bar: top content y \(topContentMinY), safe area bottom \(safeTop)")
 
         let assistant = app.buttons["助手"]
         if assistant.exists && assistant.isHittable {

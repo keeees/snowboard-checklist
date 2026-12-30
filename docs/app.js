@@ -1152,6 +1152,7 @@ function jumpTo(selector) {
 
 function showHome() {
   document.documentElement.scrollTop = 0
+  document.body.scrollTop = 0
 }
 
 function highlightSection() {
@@ -1419,3 +1420,22 @@ mountAssistant({
     return true
   }
 })
+
+
+// Track the on-screen keyboard through the visual viewport so bottom sheets stay above it.
+function syncKeyboardInset() {
+  const vv = window.visualViewport
+  if (!vv) return
+  const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+  document.documentElement.style.setProperty('--keyboard-inset', inset + 'px')
+  const modal = document.querySelector('#modalRoot .modal')
+  if (inset > 0 && modal) {
+    // Wait for the resized sheet to lay out, then scroll its actions fully into view.
+    requestAnimationFrame(() => requestAnimationFrame(() => { modal.scrollTop = modal.scrollHeight }))
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboardInset)
+  window.visualViewport.addEventListener('scroll', syncKeyboardInset)
+  syncKeyboardInset()
+}

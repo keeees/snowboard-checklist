@@ -375,3 +375,34 @@ input[type=checkbox]:not([role=switch]):checked::before { content: ''; border: s
 .assistant-result button, .assistant-ambiguous button { margin-right: 6px; }
 .assistant-settings { margin-top: 8px; }
 .assistant-settings summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Keep scrolled content from sliding under the iOS status bar / Dynamic Island.
+   The page scrolls inside body, which starts below the top safe area and ends
+   above the floating dock, so rows never slide behind the dock. */
+html {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  height: calc(100% - env(safe-area-inset-top) - var(--dock-clearance));
+  margin-top: env(safe-area-inset-top);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body:has(.modal) { overflow: hidden }
+
+/* Keep checklist rows and the end of the page clear of the floating dock. */
+.item, .group, #checklist, #tripLibrary, .travel-rules {
+  scroll-margin-bottom: var(--dock-clearance);
+}
+main {
+  padding-bottom: calc(var(--dock-clearance) + 24px);
+}
+
+/* Lift bottom sheets above the on-screen keyboard. */
+.modal-backdrop {
+  bottom: var(--keyboard-inset, 0px);
+}
+.modal {
+  max-height: calc(100dvh - env(safe-area-inset-top) - 12px - var(--keyboard-inset, 0px));
+}

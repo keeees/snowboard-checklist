@@ -4,6 +4,7 @@ import { measureCompletionTime } from './completion-time.mjs'
 import { measureVoice } from './voice.mjs'
 import { measurePhoto } from './photo.mjs'
 import { measureCi } from './ci-pass-rate.mjs'
+import { measureLayoutDefects } from './layout-defects.mjs'
 import { today } from './common.mjs'
 
 const out = { date: today(), metrics: {} }
@@ -12,7 +13,8 @@ const steps = [
   ['checklistCompletionTime', measureCompletionTime],
   ['voiceCommandSuccess', measureVoice],
   ['photoRecognition', measurePhoto],
-  ['ciPassRate', measureCi]
+  ['ciPassRate', measureCi],
+  ['layoutDefects', measureLayoutDefects]
 ]
 for (const [key, fn] of steps) {
   try {
