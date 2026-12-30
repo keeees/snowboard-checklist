@@ -53,8 +53,8 @@ export async function startServers({ proxy = true } = {}) {
 }
 
 export async function launchBrowser() {
-  const { chromium } = await import('playwright')
-  return await chromium.launch()
+  const { launchIsolatedBrowser } = await import('../browser-isolation.mjs')
+  return await launchIsolatedBrowser('chromium')
 }
 
 export function round(value, digits = 3) {

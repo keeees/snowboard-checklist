@@ -2,6 +2,7 @@
 // launch -> skip first-run guide -> check an item -> add an item -> relaunch -> verify persistence.
 import { writeFileSync } from 'node:fs'
 import { sleep } from './webview-cdp.mjs'
+import { isExternalRequest } from '../browser-isolation.mjs'
 
 const ADDED_ITEM = 'CI 测试雪蜡'
 
@@ -11,6 +12,19 @@ export async function driveChecklistPath({ connect, relaunch, screenshot, log = 
   const note = line => { summary.push(line); log(line) }
   const q = value => JSON.stringify(value)
 
+  const externalRequests = []
+  const originalConnect = connect
+  connect = async () => {
+    const connection = await originalConnect()
+    connection.listeners.add(msg => {
+      if (msg.method === 'Network.requestWillBeSent') {
+        const url = msg.params?.request?.url
+        if (url && isExternalRequest(url)) externalRequests.push(url)
+      }
+    })
+    await connection.send('Network.enable')
+    return connection
+  }
   let cdp = await connect()
   await cdp.waitFor("document.readyState === 'complete' && !!document.querySelector('#tripTitle') && document.querySelectorAll('#checklist input[type=checkbox]').length > 0", 'checklist to render')
   await sleep(800)
@@ -112,6 +126,11 @@ export async function driveChecklistPath({ connect, relaunch, screenshot, log = 
     note('Assistant panel capture skipped: ' + error.message)
   }
   cdp.close()
+
+  const network = { metric: 'external_network_requests_from_tests', value: externalRequests.length, target: 0, external: externalRequests }
+  note('External network check: ' + JSON.stringify(network))
+  if (outDir) writeFileSync(outDir + '/network-requests.json', JSON.stringify(network, null, 2) + '\n')
+  if (externalRequests.length) defects.push('External network requests during Android test: ' + JSON.stringify(externalRequests))
 
   if (!after.checkedPersisted) throw new Error('Checked item ' + q(target) + ' did not persist across relaunch')
   if (!after.addedPersisted) throw new Error('Added item ' + q(ADDED_ITEM) + ' did not persist across relaunch')

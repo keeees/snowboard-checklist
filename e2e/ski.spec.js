@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures.js'
 
 test('双板直达、远途野雪开关和新行程与单板独立', async ({ page }) => {
   await page.goto('./?sport=ski')

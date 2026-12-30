@@ -9,8 +9,10 @@ export class CDP {
     this.ws = ws
     this.nextId = 1
     this.pending = new Map()
+    this.listeners = new Set()
     ws.addEventListener('message', event => {
       const msg = JSON.parse(typeof event.data === 'string' ? event.data : event.data.toString())
+      if (msg.method) for (const listener of this.listeners) listener(msg)
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject } = this.pending.get(msg.id)
         this.pending.delete(msg.id)
