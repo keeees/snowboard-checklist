@@ -13,8 +13,8 @@ final class ChecklistPathUITests: XCTestCase {
 
     // Downsampled pixels from the area between the status bar and the bottom dock.
     // Ignore the right edge, where transient scroll indicators appear.
-    func contentPixels(_ screenshot: XCUIScreenshot) -> [UInt8] {
-        guard let cg = screenshot.image.cgImage else { return [] }
+    func contentPixels(_ image: UIImage) -> [UInt8] {
+        guard let cg = image.cgImage else { return [] }
         let w = 100, h = 200
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
         pixels.withUnsafeMutableBytes { buffer in
@@ -35,8 +35,55 @@ final class ChecklistPathUITests: XCTestCase {
         return content
     }
 
+    var snapSequence = 0
+
+    // XCUIScreen.main.screenshot() can fail the test with
+    // "Timed out while requesting screenshot" even after the checklist is visible.
+    // Ask the host script to capture the simulator with simctl instead.
+    // The blank-screen and settle checks below still run on the captured image.
+    func captureScreen(_ name: String) -> UIImage {
+        snapSequence += 1
+        let seq = snapSequence
+        var dirs: [URL] = []
+        if let shared = ProcessInfo.processInfo.environment["IOS_SNAP_DIR"], !shared.isEmpty {
+            dirs.append(URL(fileURLWithPath: shared, isDirectory: true))
+        }
+        dirs.append(URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true))
+        let request = "\(seq)\n\(name)\n"
+        var wrote = false
+        for dir in dirs {
+            let requestURL = dir.appendingPathComponent("ios-snap-request.txt")
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try request.write(to: requestURL, atomically: true, encoding: .utf8)
+                wrote = true
+                break
+            } catch {
+                continue
+            }
+        }
+        if !wrote {
+            XCTFail("Could not request simulator screenshot for \(name)")
+            return UIImage()
+        }
+        let deadline = Date().addingTimeInterval(25)
+        while Date() < deadline {
+            for dir in dirs {
+                let response = dir.appendingPathComponent("ios-snap-response-\(seq).png")
+                if let image = UIImage(contentsOfFile: response.path), image.cgImage != nil {
+                    try? FileManager.default.removeItem(at: response)
+                    try? FileManager.default.removeItem(at: dir.appendingPathComponent("ios-snap-request.txt"))
+                    return image
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTFail("Simulator screenshot for \(name) was not captured")
+        return UIImage()
+    }
+
     func snap(_ name: String) {
-        var screenshot = XCUIScreen.main.screenshot()
+        var screenshot = captureScreen(name)
         var previous = contentPixels(screenshot)
         var stable = 0
         var rendered = false
@@ -46,7 +93,7 @@ final class ChecklistPathUITests: XCTestCase {
         let deadline = Date().addingTimeInterval(12)
         while !failure && Date() < deadline {
             Thread.sleep(forTimeInterval: 0.6)
-            screenshot = XCUIScreen.main.screenshot()
+            screenshot = captureScreen(name)
             let current = contentPixels(screenshot)
             var colors: [Int: Int] = [:]
             var changed = 0
@@ -75,7 +122,7 @@ final class ChecklistPathUITests: XCTestCase {
             previous = current
             if stable >= 2 { break }
         }
-        let attachment = XCTAttachment(screenshot: screenshot)
+        let attachment = XCTAttachment(image: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -314,7 +361,7 @@ final class ChecklistPathUITests: XCTestCase {
         let safeTop: CGFloat = max(measuredStatus, app.frame.height >= 852 ? 54 : 20)
 
         func coloredPixels(in regions: [CGRect]) -> Int {
-            guard let cg = XCUIScreen.main.screenshot().image.cgImage else {
+            guard let cg = captureScreen("safe-area-pixels").cgImage else {
                 XCTFail("Could not read screenshot")
                 return Int.max
             }

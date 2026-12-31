@@ -10,16 +10,64 @@ xcrun simctl uninstall "$UDID" com.snowpack.checklist || true
 
 log="$RUNNER_TEMP/xcodebuild-test.log"
 result="$RUNNER_TEMP/ChecklistPath.xcresult"
+snapdir="$RUNNER_TEMP/ios-snap"
 max=3
 attempt=1
 status=1
+snap_pid=""
+
+stop_snap_server() {
+  if [ -n "${snap_pid}" ]; then
+    kill "$snap_pid" >/dev/null 2>&1 || true
+    wait "$snap_pid" >/dev/null 2>&1 || true
+    snap_pid=""
+  fi
+}
+trap stop_snap_server EXIT
+
+find_snap_request() {
+  if [ -f "$snapdir/ios-snap-request.txt" ]; then
+    printf '%s\n' "$snapdir/ios-snap-request.txt"
+    return 0
+  fi
+  local root="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers"
+  if [ -d "$root" ]; then
+    find "$root" -name ios-snap-request.txt -print 2>/dev/null | head -n 1
+  fi
+}
+
+serve_snaps() {
+  while true; do
+    req=$(find_snap_request || true)
+    if [ -n "${req}" ] && [ -f "$req" ]; then
+      seq=$(sed -n '1p' "$req" | tr -d '\r')
+      dir=$(dirname "$req")
+      if [ -n "$seq" ]; then
+        tmp="$dir/ios-snap-response-$seq.tmp.png"
+        if xcrun simctl io "$UDID" screenshot "$tmp" >/dev/null 2>&1; then
+          mv "$tmp" "$dir/ios-snap-response-$seq.png"
+          rm -f "$req"
+        else
+          rm -f "$tmp"
+        fi
+      fi
+    fi
+    sleep 0.2
+  done
+}
+
 while true; do
-  xcodebuild test -project App.xcodeproj -scheme ChecklistPathUITests \
+  rm -rf "$snapdir"
+  mkdir -p "$snapdir"
+  serve_snaps &
+  snap_pid=$!
+  TEST_RUNNER_IOS_SNAP_DIR="$snapdir" xcodebuild test -project App.xcodeproj -scheme ChecklistPathUITests \
     -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
     -resultBundlePath "$result" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     2>&1 | tee "$log"
   status=${PIPESTATUS[0]}
+  stop_snap_server
   echo "UI test exit status: $status"
 
   if [ "$status" -eq 70 ] && [ "$attempt" -lt "$max" ] &&
