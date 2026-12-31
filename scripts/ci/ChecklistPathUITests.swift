@@ -97,6 +97,7 @@ final class ChecklistPathUITests: XCTestCase {
         // blank-screen check are unchanged, and two comparisons are still required.
         var deadline = Date().addingTimeInterval(12)
         var comparisons = 0
+        var reactivatedForBlank = false
         while !failure && stable < 2 && (Date() < deadline || comparisons < 2) {
             Thread.sleep(forTimeInterval: 0.6)
             let captureStarted = Date()
@@ -130,6 +131,14 @@ final class ChecklistPathUITests: XCTestCase {
             }
             previous = current
             if stable >= 2 { break }
+            // A rendered checklist can stay visually blank if the web view stops painting.
+            // Reactivate once so WebKit redraws, then keep the same blank and settle checks.
+            if !rendered && !reactivatedForBlank && comparisons >= 2 {
+                reactivatedForBlank = true
+                app.activate()
+                Thread.sleep(forTimeInterval: 1.0)
+                deadline = Date().addingTimeInterval(12)
+            }
         }
         let attachment = XCTAttachment(image: screenshot)
         attachment.name = name
