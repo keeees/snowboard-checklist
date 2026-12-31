@@ -591,3 +591,15 @@ test('missing essentials filter follows the backcountry switch and keeps group t
   expect(find('[data-filter="essential"]').textContent).toBe('必带已齐')
   expect(find('#progressText').textContent).not.toBe('100%')
 })
+
+test('export filename uses a readable local date instead of a timestamp', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 29, 14, 30))
+  URL.createObjectURL = vi.fn(() => 'blob:backup')
+  URL.revokeObjectURL = vi.fn()
+  const downloads = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloads.push(this.download) })
+  click('#exportBtn')
+  expect(downloads).toEqual(['snowboard-checklist-2026-12-29.json'])
+  vi.useRealTimers()
+})
