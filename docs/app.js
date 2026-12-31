@@ -1279,11 +1279,16 @@ document.querySelector('#restoreBtn').addEventListener('click', () => {
   render()
 })
 
+function localDateStamp(date = new Date()) {
+  const pad = value => String(value).padStart(2, '0')
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+}
+
 function downloadData(raw, name) {
   const blob = new Blob([raw], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = name + '-' + Date.now() + '.json'
+  link.download = name + '-' + localDateStamp() + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
