@@ -93,7 +93,13 @@ const checks = [
     id: 'dropped-paste-retry',
     failures: ['52937720202 2667b2d'],
     reason: 'Item name was not entered; Command-V left the field empty and no Paste menu appeared',
-    ok: /filledAfterRetry/.test(uitest) && /observed value/.test(uitest) && /value == %@/.test(uitest)
+    ok: /attempt in 0\.\.\.1/.test(uitest) && /observed value/.test(uitest) && /value == %@/.test(uitest)
+  },
+  {
+    id: 'late-paste-after-focus',
+    failures: ['52963337875 3235457'],
+    reason: 'A delayed paste was appended again after the field regained focus',
+    ok: /field\.tap\(\)\s+guard nameIsEmpty\(\)/.test(uitest) && /pasteItem\.waitForExistence[^\n]+nameIsEmpty\(\)/.test(uitest) && /entered = field\.value as\? String == addedItem/.test(uitest)
   },
   {
     id: 'blank-screen-reactivate',

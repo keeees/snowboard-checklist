@@ -277,36 +277,33 @@ final class ChecklistPathUITests: XCTestCase {
         // then still require that the field value is exactly that name.
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "Keyboard did not appear before entering the item name")
         UIPasteboard.general.string = addedItem
-        app.typeKey("v", modifierFlags: .command)
-        let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-        var entered = XCTWaiter.wait(for: [filled], timeout: 8) == .completed
-        // Command-V can open the edit menu instead of pasting. If Paste is showing
-        // and the field is still empty, tap Paste, then still require the exact name.
-        if !entered {
-            let pasteItem = app.menuItems["Paste"].firstMatch
-            if pasteItem.waitForExistence(timeout: 2) {
-                pasteItem.tap()
-                let filledAfterPaste = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-                entered = XCTWaiter.wait(for: [filledAfterPaste], timeout: 8) == .completed
-            }
+        func nameIsEmpty() -> Bool {
+            guard field.exists else { return false }
+            return (field.value as? String ?? "").isEmpty
         }
-        // Command-V can also be dropped with no Paste menu and an empty field.
-        // Retry the paste once, then still require the exact name.
-        if !entered {
-            field.tap()
-            UIPasteboard.general.string = addedItem
+        func waitForName() -> Bool {
+            let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
+            return XCTWaiter.wait(for: [filled], timeout: 8) == .completed
+        }
+
+        for attempt in 0...1 {
+            guard nameIsEmpty() else { break }
+            if attempt == 1 {
+                // Refocusing WebKit can expose the first paste after the wait timed out.
+                field.tap()
+                guard nameIsEmpty() else { break }
+                app.typeKey("a", modifierFlags: .command)
+                guard nameIsEmpty() else { break }
+            }
             app.typeKey("v", modifierFlags: .command)
-            let filledAfterRetry = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-            entered = XCTWaiter.wait(for: [filledAfterRetry], timeout: 8) == .completed
-            if !entered {
-                let pasteItem = app.menuItems["Paste"].firstMatch
-                if pasteItem.waitForExistence(timeout: 2) {
-                    pasteItem.tap()
-                    let filledAfterRetryPaste = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-                    entered = XCTWaiter.wait(for: [filledAfterRetryPaste], timeout: 8) == .completed
-                }
+            if waitForName() || !nameIsEmpty() { break }
+            let pasteItem = app.menuItems["Paste"].firstMatch
+            if pasteItem.waitForExistence(timeout: 2), pasteItem.isHittable, nameIsEmpty() {
+                pasteItem.tap()
+                if waitForName() { break }
             }
         }
+        let entered = field.value as? String == addedItem
         if !entered {
             snap("99-failure-item-name")
             dumpHierarchy("hierarchy-item-name")
