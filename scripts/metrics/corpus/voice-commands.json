@@ -1,0 +1,103 @@
+{
+  "preset": "ski-xinjiang",
+  "note": "Fixed corpus of spoken-style Chinese packing commands against the 新疆滑雪 template. expect=check/uncheck means those items must end up checked/unchecked after 确认; no-change means the assistant must not offer a plain 确认 that changes the checklist.",
+  "cases": [
+    {
+      "id": "v01",
+      "say": "头盔装好了",
+      "expect": "check",
+      "items": [
+        "头盔"
+      ]
+    },
+    {
+      "id": "v02",
+      "say": "雪镜也放进去了",
+      "expect": "check",
+      "items": [
+        "雪镜"
+      ]
+    },
+    {
+      "id": "v03",
+      "say": "头盔装好了，雪镜也放进去了",
+      "expect": "check",
+      "items": [
+        "头盔",
+        "雪镜"
+      ]
+    },
+    {
+      "id": "v04",
+      "say": "滑雪袜带了",
+      "expect": "check",
+      "items": [
+        "滑雪袜"
+      ]
+    },
+    {
+      "id": "v05",
+      "say": "已经把防水滑雪手套装进包里了",
+      "expect": "check",
+      "items": [
+        "防水滑雪手套"
+      ]
+    },
+    {
+      "id": "v06",
+      "say": "防晒霜准备好了",
+      "expect": "check",
+      "items": [
+        "防晒霜"
+      ]
+    },
+    {
+      "id": "v07",
+      "say": "身份证带上了",
+      "expect": "check",
+      "items": [
+        "身份证"
+      ]
+    },
+    {
+      "id": "v08",
+      "say": "雪仗带了",
+      "expect": "check",
+      "items": [
+        "雪杖（双板适用）"
+      ]
+    },
+    {
+      "id": "v09",
+      "say": "取消勾选头盔",
+      "expect": "uncheck",
+      "items": [
+        "头盔"
+      ],
+      "preChecked": [
+        "头盔"
+      ]
+    },
+    {
+      "id": "v10",
+      "say": "头盔还没装好",
+      "expect": "uncheck",
+      "items": [
+        "头盔"
+      ],
+      "preChecked": [
+        "头盔"
+      ]
+    },
+    {
+      "id": "v11",
+      "say": "手套装好了",
+      "expect": "no-change"
+    },
+    {
+      "id": "v12",
+      "say": "钢琴装好了",
+      "expect": "no-change"
+    }
+  ]
+}

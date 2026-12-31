@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures.js'
 import fs from 'node:fs/promises'
 
 async function checkNoHorizontalOverflow(page) {
@@ -154,4 +154,29 @@ test('模板、固定器设置与独立行程在归档、下载和恢复后保�
   await checkNoHorizontalOverflow(page)
 
   expect(errors).toEqual([])
+})
+
+test('打开行程表单后的初始聚焦不会打断用户输入', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('#addTripBtn').evaluate(button => {
+    button.addEventListener('click', () => {
+      const original = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = callback => {
+        window.requestAnimationFrame = original
+        window.releaseModalFocus = callback
+        return 0
+      }
+    }, { capture: true, once: true })
+  })
+  await page.locator('#addTripBtn').click()
+  await page.locator('#trip-name').fill('崇礼周末')
+  await page.locator('#trip-description').focus()
+  await page.evaluate(() => {
+    window.releaseModalFocus(performance.now())
+  })
+  await expect(page.locator('#trip-description')).toBeFocused()
+  await page.keyboard.insertText('出发前复核板包和固定器')
+  await saveModal(page)
+  await expect(page.locator('#tripTitle')).toHaveText('崇礼周末')
+  await expect(page.locator('#tripDescription')).toHaveText('出发前复核板包和固定器')
 })

@@ -1,5 +1,7 @@
 import { presetTrips as snowboardPresets, skiPresets, backcountryNotice } from './presets.js'
 import { bags, suggestedBag, packingStats } from './packing.js'
+import { mountAssistant } from './assistant.js'
+import { Capacitor } from '@capacitor/core'
 import { normalizePlan, tripDays, findPlaces, forecast, suggestGear } from './weather.js'
 
 const APP_VERSION = 'v1.5.0'
@@ -279,7 +281,13 @@ function modalA11y(backdrop, modal, firstInput, previousFocus, onClose) {
   })
   document.addEventListener('keydown', onKey)
   document.querySelector('#modalRoot').append(backdrop)
-  requestAnimationFrame(() => firstInput?.focus({ preventScroll: true }))
+  requestAnimationFrame(() => {
+    if (!backdrop.isConnected) return
+    // Preserve focus if the user already moved to another field before this frame.
+    const active = document.activeElement
+    if (active !== firstInput && active !== modal && modal.contains(active)) return
+    firstInput?.focus({ preventScroll: true })
+  })
 }
 
 function resetListView() {
@@ -770,6 +778,21 @@ function openItemModal(item, defaultCategory = '未分类', defaultBag) {
     if (!commitState(next, isNew ? '装备已添加' : '装备已更新')) return
     closeModal()
     render()
+    if (isNew && window.innerWidth <= 600) {
+      const added = [...document.querySelectorAll('#checklist [data-testid]')]
+        .find(input => input.dataset.testid === 'item-check-' + nextItem.id)
+      if (added) {
+        // Show the newly added item at a consistent position after the keyboard closes.
+        const showAdded = () => {
+          if (!added.isConnected) return
+          const row = added.closest('.item') || added
+          const rect = row.getBoundingClientRect()
+          window.scrollTo(0, Math.max(0, window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2))
+        }
+        requestAnimationFrame(() => requestAnimationFrame(showAdded))
+        setTimeout(showAdded, 450)
+      }
+    }
   })
   backdrop.append(modal)
   modalA11y(backdrop, modal, firstInput, previousFocus)
@@ -1363,7 +1386,7 @@ window.addEventListener('online', updateNetworkStatus)
 window.addEventListener('offline', updateNetworkStatus)
 updateNetworkStatus()
 
-if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env?.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   const status = document.querySelector('#offlineStatus')
   const worker = new URL('./sw.js', location.href)
   worker.searchParams.set('app', document.querySelector('meta[name="offline-version"]').content)
@@ -1387,3 +1410,81 @@ if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
     if (service.controller?.scriptURL !== worker.href) status.textContent = '离线资源暂不可用，请联网后重新加载。'
   })
 }
+
+// 语音与拍照助手：只通过这里读写当前清单，保存与撤销沿用现有逻辑。
+mountAssistant({
+  getTrip: () => active(),
+  getItems: () => visibleBase(),
+  snapshotBefore: () => cloneState(),
+  apply(changes, message) {
+    const next = cloneState()
+    const trip = next.trips.find(entry => entry.id === state.activeId)
+    for (const change of changes) {
+      const item = trip.items.find(entry => entry.id === change.id)
+      if (item) item.checked = change.checked === true
+    }
+    if (!commitWithUndo(next, message)) return false
+    render()
+    return true
+  },
+  restore(previous) {
+    if (!commitState(previous, '已撤销助手操作')) return false
+    resetListView()
+    render()
+    return true
+  },
+  addItem(name) {
+    const trip = active()
+    if (trip.items.length >= MAX_ITEMS_PER_TRIP) { showToast('装备数量已达上限'); return false }
+    const next = cloneState()
+    const target = next.trips.find(entry => entry.id === state.activeId)
+    const id = uniqueId('item', new Set(next.trips.flatMap(entry => entry.items.map(item => item.id))))
+    target.items.push({ id, category: '未分类', name, note: '', essential: false, rent: false, checked: false, bag: suggestedBag('未分类', name) })
+    if (!commitWithUndo(next, '装备已添加')) return false
+    render()
+    return true
+  }
+})
+
+
+// iOS WKWebView may not resize its visual viewport when the keyboard opens.
+// The native shell reports the covered height; browsers report it through visualViewport.
+let nativeKeyboardHeight = 0
+let nativeKeyboardTop = null
+function syncKeyboardInset() {
+  const vv = window.visualViewport
+  const root = document.documentElement
+  let offset = 0
+  let inset = 0
+  if (vv) {
+    offset = Math.max(0, Math.round(vv.offsetTop))
+    inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+  }
+  if (nativeKeyboardHeight > 0) {
+    const nativeInset = Math.max(0, Math.round(window.innerHeight - (window.innerWidth ? nativeKeyboardTop : 0)))
+    inset = Math.max(inset, nativeInset)
+  }
+  const open = inset > 0 || nativeKeyboardHeight > 0
+  root.style.setProperty('--keyboard-inset', inset + 'px')
+  root.style.setProperty('--keyboard-offset', (open ? offset : 0) + 'px')
+  if (open) root.dataset.keyboard = 'open'
+  else delete root.dataset.keyboard
+}
+window.addEventListener('snowpack:keyboard', event => {
+  const detail = event.detail || {}
+  nativeKeyboardHeight = Number(detail.height) || 0
+  // Native overlap is expressed as a fraction of the web view, independent of CSS zoom.
+  nativeKeyboardTop = window.innerHeight * (1 - (Number(detail.fraction) || 0))
+  syncKeyboardInset()
+  requestAnimationFrame(syncKeyboardInset)
+  setTimeout(syncKeyboardInset, 350)
+})
+window.addEventListener('resize', syncKeyboardInset)
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncKeyboardInset)
+  window.visualViewport.addEventListener('scroll', syncKeyboardInset)
+  syncKeyboardInset()
+}
+document.addEventListener('click', event => {
+  if (event.target.closest?.('#addItemBtn, #quickAdd')) requestAnimationFrame(syncKeyboardInset)
+})

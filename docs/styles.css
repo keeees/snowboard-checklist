@@ -351,3 +351,78 @@ input[type=checkbox]:not([role=switch]):checked::before { content: ''; border: s
   .header-inner { padding-block: 16px 0 }
   #guidePrompt button { font-size: 16px }
 }
+
+/* 语音与拍照助手 */
+.assistant-panel {
+  position: fixed; inset: auto 12px calc(24px + env(safe-area-inset-bottom));
+  width: calc(100% - 24px); max-width: 440px; margin-inline: auto; max-height: min(85dvh, 620px); overflow: auto;
+  background: #fff; color: #16171B; border: 2px solid #16171B; border-radius: 18px; padding: 14px 16px;
+}
+.assistant-panel::backdrop { background: #16171B66 }
+.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assistant-head h2 { margin: 0; font-size: 1.1rem; }
+.assistant-head button { min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 1.6rem; cursor: pointer; }
+.assistant-hint { color: #4b4e57; font-size: .85rem; margin: 6px 0; }
+.assistant-actions, .assistant-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.assistant-panel button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid #16171B; background: #fff; color: #16171B; font: inherit; font-weight: 700; cursor: pointer; }
+.assistant-panel button.primary, .assistant-panel button[aria-pressed=true] { background: #16171B; color: #fff; }
+.assistant-form input, .assistant-settings input { flex: 1 1 140px; min-height: 44px; min-width: 0; border: 2px solid #16171B; border-radius: 12px; padding: 0 10px; font: inherit; }
+.assistant-status { min-height: 1.4em; margin: 6px 0; font-weight: 600; }
+.assistant-result { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: #F3F4F7; }
+.assistant-result[hidden] { display: none; }
+.assistant-result p { margin: 0; }
+.assistant-result label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.assistant-result button, .assistant-ambiguous button { margin-right: 6px; }
+.assistant-settings { margin-top: 8px; }
+.assistant-settings summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Keep normal document scrolling so fixed controls remain visible on iOS.
+   Opaque fixed areas hide content that scrolls under the status bar and the dock. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: 15;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--canvas);
+}
+body::after {
+  content: '';
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(82px + env(safe-area-inset-bottom));
+  background: var(--canvas);
+  border-top: 1px solid var(--hairline);
+}
+@media (min-width: 601px) {
+  body::after { display: none }
+}
+main {
+  padding-bottom: var(--dock-clearance);
+}
+
+/* Lift bottom sheets above the on-screen keyboard. */
+.modal-backdrop {
+  top: var(--keyboard-offset, 0px);
+  bottom: var(--keyboard-inset, 0px);
+}
+html[data-keyboard='open'] .modal:not(.detail) {
+  max-height: calc(100% - env(safe-area-inset-top) - 12px);
+  padding-bottom: 12px;
+}
+html[data-keyboard='open'] .modal:not(.detail) .modal-actions,
+form.modal:has(#item-name) > .modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--canvas);
+  padding-block: 6px;
+}
+html[data-keyboard='open'] .modal-backdrop {
+  padding-top: env(safe-area-inset-top);
+}

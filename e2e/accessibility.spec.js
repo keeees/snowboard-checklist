@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.js'
 import AxeBuilder from '@axe-core/playwright'
 
 test('窄屏没有页面溢出，键盘可以进入和退出对话框', async ({ page }) => {

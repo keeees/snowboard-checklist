@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures.js'
 
 test('从双板链接进入并打包后，刷新保留引导直到主动完成', async ({ page }) => {
   await page.goto('./?sport=ski')
