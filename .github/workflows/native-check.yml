@@ -243,6 +243,7 @@ jobs:
             fi
           fi
           cp "$RUNNER_TEMP/xcodebuild-test.log" ios-screenshots/xcodebuild-test.log 2>/dev/null || true
+          cp "$RUNNER_TEMP/ios-snap-server.log" ios-screenshots/ios-snap-server.log 2>/dev/null || true
           cp "$RUNNER_TEMP"/xcodebuild-device-error-*.log ios-screenshots/ 2>/dev/null || true
           ls -la ios-screenshots
           if [ -n "$APP" ] && [ -d "$APP" ]; then

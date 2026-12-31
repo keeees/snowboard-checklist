@@ -36,30 +36,47 @@ find_snap_request() {
   fi
 }
 
-# simctl screenshot can stall. Bound each attempt at about 20s so a hung
-# capture can be retried, while still allowing a slow but successful capture.
+snaplog="$RUNNER_TEMP/ios-snap-server.log"
+
+# simctl screenshot can stall, and killing only the xcrun wrapper can leave
+# simctl running while wait blocks the capture server. Run each attempt in its
+# own process group and kill that group if it exceeds 35s, so a later request
+# can still be served. A slow capture that finishes within 35s is kept.
 capture_screenshot() {
   local dest="$1"
-  local pid waited
-  xcrun simctl io "$UDID" screenshot "$dest" >/dev/null 2>&1 &
-  pid=$!
-  waited=0
-  while kill -0 "$pid" >/dev/null 2>&1; do
-    if [ "$waited" -ge 100 ]; then
-      kill "$pid" >/dev/null 2>&1 || true
-      wait "$pid" >/dev/null 2>&1 || true
-      return 1
-    fi
-    sleep 0.2
-    waited=$((waited + 1))
-  done
-  wait "$pid"
+  python3 - "$UDID" "$dest" "$snaplog" <<'PY'
+import os, signal, subprocess, sys, time
+udid, dest, log = sys.argv[1], sys.argv[2], sys.argv[3]
+started = time.time()
+proc = subprocess.Popen(
+    ["xcrun", "simctl", "io", udid, "screenshot", dest],
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+    start_new_session=True,
+)
+status = "ok"
+try:
+    rc = proc.wait(timeout=35)
+except subprocess.TimeoutExpired:
+    status = "timeout"
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait()
+    rc = 124
+size = os.path.getsize(dest) if os.path.exists(dest) else 0
+with open(log, "a", encoding="utf-8") as fh:
+    fh.write(f"capture status={status} rc={rc} size={size} elapsed={time.time()-started:.2f} dest={dest}\n")
+sys.exit(0 if rc == 0 and size > 0 else 1)
+PY
 }
 
 serve_snaps() {
   while true; do
     req=$(find_snap_request || true)
     if [ -n "${req}" ] && [ -f "$req" ]; then
+      echo "request $req" >> "$snaplog"
       seq=$(sed -n '1p' "$req" | tr -d '\r')
       dir=$(dirname "$req")
       if [ -n "$seq" ]; then
@@ -79,6 +96,7 @@ serve_snaps() {
 while true; do
   rm -rf "$snapdir"
   mkdir -p "$snapdir"
+  : > "$snaplog"
   serve_snaps &
   snap_pid=$!
   TEST_RUNNER_IOS_SNAP_DIR="$snapdir" xcodebuild test -project App.xcodeproj -scheme ChecklistPathUITests \

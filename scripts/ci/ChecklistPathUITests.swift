@@ -66,7 +66,7 @@ final class ChecklistPathUITests: XCTestCase {
             XCTFail("Could not request simulator screenshot for \(name)")
             return UIImage()
         }
-        let deadline = Date().addingTimeInterval(50)
+        let deadline = Date().addingTimeInterval(90)
         while Date() < deadline {
             for dir in dirs {
                 let response = dir.appendingPathComponent("ios-snap-response-\(seq).png")
