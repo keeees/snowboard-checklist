@@ -90,6 +90,12 @@ const checks = [
     ok: /menuItems\["Paste"\]/.test(uitest) && /pasteItem\.tap\(\)/.test(uitest)
   },
   {
+    id: 'dropped-paste-retry',
+    failures: ['52937720202 2667b2d'],
+    reason: 'Item name was not entered; Command-V left the field empty and no Paste menu appeared',
+    ok: /filledAfterRetry/.test(uitest) && /observed value/.test(uitest) && /value == %@/.test(uitest)
+  },
+  {
     id: 'blank-screen-reactivate',
     failures: ['52908009319 0f4ba63'],
     reason: 'Screenshot 03-item-checked is blank',

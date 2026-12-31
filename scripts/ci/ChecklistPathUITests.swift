@@ -290,6 +290,23 @@ final class ChecklistPathUITests: XCTestCase {
                 entered = XCTWaiter.wait(for: [filledAfterPaste], timeout: 8) == .completed
             }
         }
+        // Command-V can also be dropped with no Paste menu and an empty field.
+        // Retry the paste once, then still require the exact name.
+        if !entered {
+            field.tap()
+            UIPasteboard.general.string = addedItem
+            app.typeKey("v", modifierFlags: .command)
+            let filledAfterRetry = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
+            entered = XCTWaiter.wait(for: [filledAfterRetry], timeout: 8) == .completed
+            if !entered {
+                let pasteItem = app.menuItems["Paste"].firstMatch
+                if pasteItem.waitForExistence(timeout: 2) {
+                    pasteItem.tap()
+                    let filledAfterRetryPaste = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
+                    entered = XCTWaiter.wait(for: [filledAfterRetryPaste], timeout: 8) == .completed
+                }
+            }
+        }
         if !entered {
             snap("99-failure-item-name")
             dumpHierarchy("hierarchy-item-name")
