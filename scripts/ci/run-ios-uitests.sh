@@ -36,6 +36,26 @@ find_snap_request() {
   fi
 }
 
+# simctl screenshot can stall. Bound each attempt at about 20s so a hung
+# capture can be retried, while still allowing a slow but successful capture.
+capture_screenshot() {
+  local dest="$1"
+  local pid waited
+  xcrun simctl io "$UDID" screenshot "$dest" >/dev/null 2>&1 &
+  pid=$!
+  waited=0
+  while kill -0 "$pid" >/dev/null 2>&1; do
+    if [ "$waited" -ge 100 ]; then
+      kill "$pid" >/dev/null 2>&1 || true
+      wait "$pid" >/dev/null 2>&1 || true
+      return 1
+    fi
+    sleep 0.2
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
 serve_snaps() {
   while true; do
     req=$(find_snap_request || true)
@@ -44,7 +64,7 @@ serve_snaps() {
       dir=$(dirname "$req")
       if [ -n "$seq" ]; then
         tmp="$dir/ios-snap-response-$seq.tmp.png"
-        if xcrun simctl io "$UDID" screenshot "$tmp" >/dev/null 2>&1; then
+        if capture_screenshot "$tmp" && [ -s "$tmp" ]; then
           mv "$tmp" "$dir/ios-snap-response-$seq.png"
           rm -f "$req"
         else

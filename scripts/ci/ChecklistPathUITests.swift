@@ -66,7 +66,7 @@ final class ChecklistPathUITests: XCTestCase {
             XCTFail("Could not request simulator screenshot for \(name)")
             return UIImage()
         }
-        let deadline = Date().addingTimeInterval(25)
+        let deadline = Date().addingTimeInterval(50)
         while Date() < deadline {
             for dir in dirs {
                 let response = dir.appendingPathComponent("ios-snap-response-\(seq).png")
@@ -90,10 +90,19 @@ final class ChecklistPathUITests: XCTestCase {
         // The confirmation toast disappears after a few seconds; capture its current state
         // only after the underlying form has closed.
         let failure = name.hasPrefix("99-") || name.hasPrefix("defect-")
-        let deadline = Date().addingTimeInterval(12)
-        while !failure && Date() < deadline {
+        // The 12s settle window is observation time on the screen. Host simctl
+        // capture can take several seconds, and charging that wait against the
+        // window can leave fewer than the two stable comparisons the check needs.
+        // Capture latency is excluded from the deadline. stable >= 2 and the
+        // blank-screen check are unchanged, and two comparisons are still required.
+        var deadline = Date().addingTimeInterval(12)
+        var comparisons = 0
+        while !failure && stable < 2 && (Date() < deadline || comparisons < 2) {
             Thread.sleep(forTimeInterval: 0.6)
+            let captureStarted = Date()
             screenshot = captureScreen(name)
+            deadline = deadline.addingTimeInterval(Date().timeIntervalSince(captureStarted))
+            comparisons += 1
             let current = contentPixels(screenshot)
             var colors: [Int: Int] = [:]
             var changed = 0
