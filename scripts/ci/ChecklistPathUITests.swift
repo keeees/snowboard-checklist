@@ -270,7 +270,18 @@ final class ChecklistPathUITests: XCTestCase {
         UIPasteboard.general.string = addedItem
         app.typeKey("v", modifierFlags: .command)
         let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
-        if XCTWaiter.wait(for: [filled], timeout: 8) != .completed {
+        var entered = XCTWaiter.wait(for: [filled], timeout: 8) == .completed
+        // Command-V can open the edit menu instead of pasting. If Paste is showing
+        // and the field is still empty, tap Paste, then still require the exact name.
+        if !entered {
+            let pasteItem = app.menuItems["Paste"].firstMatch
+            if pasteItem.waitForExistence(timeout: 2) {
+                pasteItem.tap()
+                let filledAfterPaste = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", addedItem), object: field)
+                entered = XCTWaiter.wait(for: [filledAfterPaste], timeout: 8) == .completed
+            }
+        }
+        if !entered {
             snap("99-failure-item-name")
             dumpHierarchy("hierarchy-item-name")
             let observed = field.exists ? String(describing: field.value) : "<missing>"
